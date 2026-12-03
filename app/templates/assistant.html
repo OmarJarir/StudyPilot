@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+
+{% block title %}Assistant {{ {'cours': 'Cours', 'td': 'TD', 'tp': 'TP'}[kind] }} — StudyPilot{% endblock %}
+
+{% block content %}
+{% set dtype = document.doc_type or 'cours' %}
+<div class="sp-page">
+    <div class="sp-page-head">
+        <div>
+            <h1>
+                {% if kind == 'td' %}<i class="fas fa-pencil-alt" style="color:var(--sp-td)"></i> Assistant TD
+                {% elif kind == 'tp' %}<i class="fas fa-flask" style="color:var(--sp-tp)"></i> Assistant TP
+                {% else %}<i class="fas fa-book-open" style="color:var(--sp-cours)"></i> Fiche de cours{% endif %}
+            </h1>
+            <p><span class="sp-badge sp-type-{{ dtype }}">{{ document.type_label }}</span> {{ document.filename }}</p>
+        </div>
+        <div class="sp-actions">
+            <a class="sp-btn sp-btn-ghost" href="{{ url_for('qa.chat', doc_id=document.id) }}"><i class="fas fa-comments"></i> Discussion</a>
+            <a class="sp-btn sp-btn-ghost" href="{{ url_for('qa.quiz_page', doc_id=document.id) }}"><i class="fas fa-question-circle"></i> Quiz</a>
+        </div>
+    </div>
+
+    {% if kind != dtype %}
+    <div class="sp-flash sp-flash-warning">
+        Vous consultez ce {{ document.type_label }} en mode {{ {'cours': 'cours', 'td': 'TD', 'tp': 'TP'}[kind] }}.
+        <a href="{{ url_for('qa.assistant_page', doc_id=document.id) }}">Revenir au mode {{ document.type_label }}</a>
+    </div>
+    {% endif %}
+
+    <div id="intro" class="sp-card" style="display:none;">
+        <h2>Analyser le document</h2>
+        <p class="sp-muted" style="margin-bottom:1rem;">
+            {% if kind == 'td' %}L'assistant repère chaque exercice, explique son objectif, décompose la méthode et propose des indices progressifs, sans donner la solution d'emblée.
+            {% elif kind == 'tp' %}L'assistant extrait les objectifs, prérequis, tâches ordonnées et livrables, explique les outils et notions, et vous aide sur vos erreurs.
+            {% else %}L'assistant produit un résumé structuré et extrait les définitions, concepts, formules et points clés.{% endif %}
+            Le document entier est traité, partie par partie ; le résultat est conservé.
+        </p>
+        <button class="sp-btn" id="analyzeBtn"><i class="fas fa-magic"></i> Lancer l'analyse</button>
+        <p class="sp-small sp-muted" style="margin-top:.8rem;"><i class="fas fa-info-circle"></i>
+            Le texte du document est envoyé au service d'IA externe (Groq) pour cette analyse. L'IA peut se tromper : vérifiez avec les pages indiquées.</p>
+    </div>
+
+    <div id="status"></div>
+    <div id="result"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const DOC_ID = {{ document.id }};
+    const KIND = {{ kind|tojson }};
+    const PDF_URL = {{ url_for('qa.serve_pdf', doc_id=document.id)|tojson }};
+    const COURSE_MODE_URL = {{ url_for('qa.assistant_page', doc_id=document.id, mode='cours')|tojson }};
+    const COURSES = {{ courses|map(attribute='id')|list|tojson }};
+    const COURSE_NAMES = {{ courses|map(attribute='filename')|list|tojson }};
+    let state = {{ initial|tojson }};
+
+    const HTML_ESCAPES = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => HTML_ESCAPES[c]);
+    const list = items => (items && items.length) ? `<ul class="sp-list">${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '<p class="sp-muted sp-small">Non précisé dans le document.</p>';
+    const pageLink = p => p ? ` <a class="sp-small" href="${PDF_URL}#page=${encodeURIComponent(p)}" target="_blank" rel="noopener">p. ${esc(p)}</a>` : '';
+
+    async function postJson(url, body) {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || `Erreur ${r.status}`);
+        return data;
+    }
+
+    function setStatus(html, cls = 'sp-alert') {
+        document.getElementById('status').innerHTML = html ? `<div class="${cls}" style="margin-bottom:1rem;">${html}</div>` : '';
+    }
+
+    async function analyze(force = false) {
+        const btn = document.getElementById('analyzeBtn');
+        if (btn) btn.disabled = true;
+        setStatus('<span class="sp-loading" style="padding:0"><span class="sp-spinner"></span> Analyse du document entier en cours… (cela peut prendre une minute pour un long document)</span>');
+        try {
+            state = await postJson(`/qa/documents/${DOC_ID}/analyze`, { mode: KIND, force });
+            setStatus('');
+            render();
+        } catch (e) {
+            setStatus(`${esc(e.message)} <button class="sp-btn sp-btn-sm" style="margin-left:.5rem" onclick="analyze(${force})">Réessayer</button>`, 'sp-alert sp-alert-error');
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    function footer(d) {
+        return `<p class="sp-small sp-muted" style="margin:1rem 0;">
+            Analyse du ${esc(new Date(state.updated_at).toLocaleString('fr-FR'))}${d.parts > 1 ? ` · document traité en ${d.parts} parties` : ''}.
+            ${d.truncated ? '<strong>Document très long : seules les premières parties ont été analysées.</strong>' : ''}
+            <button class="sp-btn sp-btn-ghost sp-btn-sm" onclick="if(confirm('Régénérer l\\'analyse ? Les indices déjà obtenus seront perdus.')) analyze(true)"><i class="fas fa-sync"></i> Régénérer</button></p>`;
+    }
+
+    function emptyMessage(what) {
+        return `<div class="sp-card sp-empty"><i class="fas fa-search"></i><h3>Aucun${what === 'tâche' ? 'e' : ''} ${what} identifiable</h3>
+            <p>L'assistant n'a trouvé aucun${what === 'tâche' ? 'e' : ''} ${what} dans ce document (texte peu lisible, ou document d'un autre type).</p>
+            <div class="sp-actions" style="justify-content:center; margin-top:1rem;">
+                <a class="sp-btn" href="${COURSE_MODE_URL}"><i class="fas fa-book-open"></i> Utiliser le mode cours</a>
+                <button class="sp-btn sp-btn-ghost" onclick="analyze(true)"><i class="fas fa-sync"></i> Réessayer l'analyse</button>
+            </div></div>`;
+    }
+
+    // ---------------- COURS ----------------
+    function renderCours(d) {
+        if (d.empty) return emptyMessage('contenu');
+        const sections = (d.summary || []).map(s => `<h3>${esc(s.title)}</h3>${list(s.points)}`).join('');
+        const defs = (d.definitions || []).map(x => `<div class="sp-def"><dt>${esc(x.term)}${pageLink(x.page)}</dt><dd>${esc(x.definition)}</dd></div>`).join('');
+        const concepts = (d.concepts || []).map(c => `<li><strong>${esc(c.name)}</strong> — ${esc(c.explanation)}</li>`).join('');
+        const formulas = (d.formulas || []).map(f => `<li><span class="sp-formula">${esc(f.formula)}</span> — ${esc(f.meaning)}${pageLink(f.page)}</li>`).join('');
+        return `
+            <div class="sp-card"><h2><i class="fas fa-star" style="color:#b45309"></i> Points clés</h2>${list(d.key_points)}</div>
+            <div class="sp-card"><h2><i class="fas fa-align-left" style="color:var(--primary)"></i> Résumé structuré</h2>${sections || '<p class="sp-muted">—</p>'}</div>
+            <div class="sp-grid-2">
+                <div class="sp-card"><h2><i class="fas fa-book" style="color:var(--primary)"></i> Définitions</h2>${defs ? `<dl>${defs}</dl>` : '<p class="sp-muted sp-small">Aucune définition explicite.</p>'}</div>
+                <div class="sp-card"><h2><i class="fas fa-project-diagram" style="color:var(--primary)"></i> Concepts</h2>${concepts ? `<ul class="sp-list">${concepts}</ul>` : '<p class="sp-muted sp-small">—</p>'}
+                    <h3>Formules</h3>${formulas ? `<ul class="sp-list">${formulas}</ul>` : '<p class="sp-muted sp-small">Aucune formule.</p>'}</div>
+            </div>
+            <div class="sp-card"><p class="sp-muted" style="margin-bottom:.6rem;">Des questions sur ce cours ? L'assistant de discussion répond à partir du document.</p>
+                <a class="sp-btn" href="/qa/chat/${DOC_ID}"><i class="fas fa-comments"></i> Poser une question</a></div>
+            ${footer(d)}`;
+    }
+
+    // ---------------- TD ----------------
+    function hintsHtml(ex, i) {
+        const hints = ex.hints || {};
+        let html = '';
+        for (let lvl = 1; lvl <= 3; lvl++) {
+            if (hints[lvl]) html += `<div class="sp-hint"><b>Indice ${lvl}${lvl === 3 ? ' (guide détaillé)' : ''} :</b> ${esc(hints[lvl])}</div>`;
+        }
+        const next = [1, 2, 3].find(l => !hints[l]);
+        if (next) {
+            const label = next === 1 ? 'Obtenir un indice' : (next === 2 ? 'Indice suivant (méthode)' : 'Guide détaillé (niveau 3)');
+            html += `<button class="sp-btn sp-btn-sm ${next === 3 ? 'sp-btn-ghost' : ''}" data-hint="${i}" data-level="${next}"><i class="fas fa-lightbulb"></i> ${label}</button>`;
+        } else {
+            html += '<p class="sp-small sp-muted">Tous les indices ont été donnés. Essayez de rédiger la solution, puis vérifiez-la avec l\'assistant de discussion.</p>';
+        }
+        return html;
+    }
+
+    function courseLinker() {
+        if (!COURSES.length) {
+            return `<p class="sp-small sp-muted">Téléversez le cours correspondant (type « Cours ») pour relier les exercices à ses passages.</p>`;
+        }
+        const current = state.linked_course ? state.linked_course.id : '';
+        return `<label class="sp-small" for="courseSelect"><strong>Cours associé (optionnel) :</strong></label>
+            <select id="courseSelect" class="sp-select" style="margin-left:.4rem;">
+                <option value="">— Aucun —</option>
+                ${COURSES.map((id, k) => `<option value="${id}" ${id === current ? 'selected' : ''}>${esc(COURSE_NAMES[k])}</option>`).join('')}
+            </select>`;
+    }
+
+    function renderTd(d) {
+        if (d.empty) return emptyMessage('exercice');
+        const refs = state.course_refs || {};
+        const exercises = d.exercises.map((ex, i) => {
+            const r = refs[i] || [];
+            const refHtml = state.linked_course ? (r.length
+                ? `<h3>Dans votre cours « ${esc(state.linked_course.filename)} »</h3><ul class="sp-list">${r.map(x => `<li>${x.page ? `<a href="/qa/pdf/${state.linked_course.id}#page=${x.page}" target="_blank" rel="noopener">p. ${x.page}</a> — ` : ''}« ${esc(x.excerpt)} »</li>`).join('')}</ul>`
+                : '<p class="sp-small sp-muted">Aucun passage proche trouvé dans le cours associé.</p>') : '';
+            return `<details class="sp-exercise" ${i === 0 ? 'open' : ''}>
+                <summary>Exercice ${esc(ex.number || i + 1)}${ex.title ? ` — ${esc(ex.title)}` : ''}<span style="margin-left:auto">${pageLink(ex.page)}</span></summary>
+                <div class="body">
+                    <h3>Énoncé</h3><p>${esc(ex.statement)}</p>
+                    <h3>Objectif</h3><p>${esc(ex.objective || 'Non précisé.')}</p>
+                    <h3>Méthode, étape par étape</h3>${ex.steps && ex.steps.length ? `<ol class="sp-list">${ex.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : '<p class="sp-muted sp-small">—</p>'}
+                    ${ex.notions && ex.notions.length ? `<h3>Notions mobilisées</h3><p>${ex.notions.map(n => `<span class="sp-badge sp-badge-neutral">${esc(n)}</span>`).join(' ')}</p>` : ''}
+                    ${refHtml}
+                    <h3>Indices progressifs</h3><div id="hints-${i}">${hintsHtml(ex, i)}</div>
+                </div></details>`;
+        }).join('');
+        return `<div class="sp-card">${courseLinker()}</div>
+            <p class="sp-muted" style="margin-bottom:.8rem;">${d.exercises.length} exercice${d.exercises.length > 1 ? 's' : ''} identifié${d.exercises.length > 1 ? 's' : ''}. Essayez d'abord seul : les indices vont du plus léger au plus détaillé.</p>
+            ${exercises}${footer(d)}`;
+    }
+
+    async function requestHint(btn) {
+        const i = +btn.dataset.hint, level = +btn.dataset.level;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="sp-spinner"></span> Génération…';
+        try {
+            const data = await postJson(`/qa/documents/${DOC_ID}/hint`, { exercise: i, level });
+            state.data.exercises[i].hints = Object.assign({}, state.data.exercises[i].hints, { [level]: data.hint });
+            document.getElementById(`hints-${i}`).innerHTML = hintsHtml(state.data.exercises[i], i);
+        } catch (e) {
+            toastr.error(e.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-lightbulb"></i> Réessayer';
+        }
+    }
+
+    // ---------------- TP ----------------
+    function renderTp(d) {
+        if (d.empty) return emptyMessage('tâche');
+        const checks = state.checklist || {};
+        const done = d.tasks.filter(t => checks[t.key]).length;
+        const tasks = d.tasks.map((t, i) => `<div class="sp-check ${checks[t.key] ? 'done' : ''}" id="row-${esc(t.key)}">
+            <input type="checkbox" id="chk-${i}" data-task="${esc(t.key)}" ${checks[t.key] ? 'checked' : ''}>
+            <div style="flex:1; min-width:0;">
+                <label for="chk-${i}" class="sp-check-title"><strong>Étape ${i + 1} — ${esc(t.title || 'Tâche')}</strong></label>${pageLink(t.page)}
+                <p style="margin:.2rem 0;">${esc(t.description)}</p>
+                ${t.tools && t.tools.length ? `<p class="sp-small"><strong>Outils :</strong> ${t.tools.map(x => `<span class="sp-badge sp-badge-neutral">${esc(x)}</span>`).join(' ')}</p>` : ''}
+                ${t.notions && t.notions.length ? `<details style="margin-top:.3rem;"><summary class="sp-small" style="cursor:pointer; color:var(--primary); font-weight:600;">Notions et techniques à connaître (${t.notions.length})</summary>
+                    <ul class="sp-list sp-small">${t.notions.map(n => `<li><strong>${esc(n.name)}</strong> — ${esc(n.explanation)}</li>`).join('')}</ul></details>` : ''}
+                ${t.deliverable ? `<p class="sp-small"><strong>Attendu :</strong> ${esc(t.deliverable)}</p>` : ''}
+            </div></div>`).join('');
+        return `
+            ${d.title ? `<h2 style="margin-bottom:1rem;">${esc(d.title)}</h2>` : ''}
+            <div class="sp-grid-2">
+                <div class="sp-card"><h2><i class="fas fa-bullseye" style="color:var(--sp-tp)"></i> Objectifs</h2>${list(d.objectives)}</div>
+                <div class="sp-card"><h2><i class="fas fa-tools" style="color:var(--sp-tp)"></i> Prérequis</h2>${list(d.prerequisites)}</div>
+            </div>
+            <div class="sp-card"><h2><i class="fas fa-tasks" style="color:var(--sp-tp)"></i> Étapes et checklist</h2>
+                <p class="sp-small sp-muted" id="progressLabel">${done}/${d.tasks.length} étapes terminées</p>
+                <div class="sp-progress"><span id="progressBar" style="width:${d.tasks.length ? 100 * done / d.tasks.length : 0}%"></span></div>
+                ${tasks}</div>
+            <div class="sp-card"><h2><i class="fas fa-box" style="color:var(--sp-tp)"></i> Livrables</h2>${list(d.deliverables)}</div>
+            <div class="sp-card"><h2><i class="fas fa-bug" style="color:var(--sp-ko)"></i> Aide sur une erreur</h2>
+                <p class="sp-muted sp-small" style="margin-bottom:.6rem;">Collez le message d'erreur et décrivez ce que vous faisiez. L'assistant explique la cause probable et les pistes de correction.</p>
+                <label class="sp-small" for="errTask"><strong>Étape concernée :</strong></label>
+                <select id="errTask" class="sp-select" style="margin:0 0 .6rem .4rem;"><option value="">— Non précisée —</option>
+                    ${d.tasks.map((t, i) => `<option value="${i}">Étape ${i + 1} — ${esc(t.title || '')}</option>`).join('')}</select>
+                <textarea id="errMsg" class="sp-textarea" placeholder="Ex : ModuleNotFoundError: No module named 'numpy' en lançant python tp1.py"></textarea>
+                <div style="margin-top:.6rem;"><button class="sp-btn" id="errBtn"><i class="fas fa-stethoscope"></i> Analyser l'erreur</button></div>
+                <div id="errResult" style="margin-top:1rem;"></div></div>
+            ${footer(d)}`;
+    }
+
+    async function toggleTask(input) {
+        input.disabled = true;
+        try {
+            const data = await postJson(`/qa/documents/${DOC_ID}/checklist`, { task_key: input.dataset.task, checked: input.checked });
+            state.checklist = data.checklist;
+            const total = state.data.tasks.length;
+            const done = state.data.tasks.filter(t => data.checklist[t.key]).length;
+            document.getElementById('progressLabel').textContent = `${done}/${total} étapes terminées`;
+            document.getElementById('progressBar').style.width = `${100 * done / total}%`;
+            input.closest('.sp-check').classList.toggle('done', input.checked);
+        } catch (e) {
+            input.checked = !input.checked;
+            toastr.error(e.message);
+        } finally {
+            input.disabled = false;
+        }
+    }
+
+    async function errorHelp() {
+        const btn = document.getElementById('errBtn');
+        const out = document.getElementById('errResult');
+        btn.disabled = true;
+        out.innerHTML = '<span class="sp-loading" style="padding:0"><span class="sp-spinner"></span> Analyse…</span>';
+        try {
+            const r = await postJson(`/qa/documents/${DOC_ID}/error-help`, {
+                message: document.getElementById('errMsg').value, task: document.getElementById('errTask').value
+            });
+            out.innerHTML = r.sufficient
+                ? `<div class="sp-explain"><p><strong>Diagnostic :</strong> ${esc(r.diagnosis)}</p>
+                    ${r.causes.length ? `<p><strong>Causes probables :</strong></p>${list(r.causes)}` : ''}
+                    ${r.steps.length ? `<p><strong>À essayer :</strong></p><ol class="sp-list">${r.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}</div>`
+                : `<div class="sp-alert"><strong>Il manque des informations pour diagnostiquer.</strong> ${esc(r.diagnosis)}${list(r.questions)}</div>`;
+        } catch (e) {
+            out.innerHTML = `<div class="sp-alert sp-alert-error">${esc(e.message)}</div>`;
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    // ---------------- Rendu ----------------
+    function render() {
+        const intro = document.getElementById('intro');
+        const result = document.getElementById('result');
+        if (!state) { intro.style.display = 'block'; result.innerHTML = ''; return; }
+        intro.style.display = 'none';
+        const d = state.data || {};
+        result.innerHTML = KIND === 'td' ? renderTd(d) : (KIND === 'tp' ? renderTp(d) : renderCours(d));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        render();
+        document.getElementById('analyzeBtn').addEventListener('click', () => analyze(false));
+        const result = document.getElementById('result');
+        result.addEventListener('click', e => {
+            const hintBtn = e.target.closest('[data-hint]');
+            if (hintBtn) requestHint(hintBtn);
+            if (e.target.closest('#errBtn')) errorHelp();
+        });
+        result.addEventListener('change', async e => {
+            if (e.target.matches('input[data-task]')) toggleTask(e.target);
+            if (e.target.id === 'courseSelect') {
+                try {
+                    state = await postJson(`/qa/documents/${DOC_ID}/link-course`, { course_id: e.target.value || null });
+                    render();
+                    toastr.success(state.linked_course ? 'Cours associé.' : 'Association retirée.');
+                } catch (err) { toastr.error(err.message); }
+            }
+        });
+    });
+</script>
+{% endblock %}

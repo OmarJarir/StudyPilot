@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur Intelligent de Quiz Éducatifs</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; background: white; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); overflow: hidden; }
+        header { background: linear-gradient(90deg, #4b6cb7 0%, #182848 100%); color: white; padding: 40px; text-align: center; }
+        h1 { font-size: 2.8rem; margin-bottom: 10px; font-weight: 700; }
+        .subtitle { font-size: 1.2rem; opacity: 0.9; font-weight: 300; }
+        main { padding: 40px; }
+        .section { margin-bottom: 40px; padding: 30px; border-radius: 15px; background: #f8fafc; }
+        .section-title { color: #2d3748; margin-bottom: 25px; font-size: 1.8rem; border-bottom: 2px solid #4b6cb7; padding-bottom: 10px; }
+        .upload-area { border: 3px dashed #4b6cb7; border-radius: 15px; padding: 50px; text-align: center; cursor: pointer; transition: all 0.3s; background: white; }
+        .upload-area:hover { background: #edf2f7; border-color: #182848; transform: translateY(-2px); }
+        .upload-icon { font-size: 4rem; color: #4b6cb7; margin-bottom: 20px; }
+        .file-name { margin-top: 15px; color: #4a5568; font-style: italic; }
+        .options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 25px; margin: 30px 0; }
+        .option-card { background: white; border-radius: 15px; padding: 25px; border: 2px solid #e2e8f0; transition: all 0.3s; }
+        .option-card:hover { transform: translateY(-5px); border-color: #4b6cb7; box-shadow: 0 5px 15px rgba(75, 108, 183, 0.1); }
+        .option-icon { font-size: 2.5rem; color: #4b6cb7; margin-bottom: 15px; }
+        .option-title { font-size: 1.3rem; color: #2d3748; margin-bottom: 10px; font-weight: 600; }
+        .btn { padding: 15px 30px; border-radius: 10px; cursor: pointer; font-size: 1.1rem; border: none; transition: all 0.3s; font-weight: 600; }
+        .btn-primary { background: linear-gradient(90deg, #4b6cb7 0%, #182848 100%); color: white; }
+        .btn-primary:hover { transform: scale(1.05); box-shadow: 0 5px 15px rgba(75, 108, 183, 0.3); }
+        .btn-success { background: linear-gradient(90deg, #38a169 0%, #2f855a 100%); color: white; }
+        .btn-success:hover { transform: scale(1.05); box-shadow: 0 5px 15px rgba(56, 161, 105, 0.3); }
+        .btn-secondary { background: #718096; color: white; }
+        .btn-center { display: block; margin: 40px auto; width: 100%; max-width: 300px; }
+        .question-card { background: white; padding: 25px; border-radius: 15px; margin-bottom: 25px; border-left: 5px solid #4b6cb7; box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+        .question-text { font-size: 1.2rem; font-weight: 600; color: #2d3748; margin-bottom: 20px; }
+        .answer-option { display: block; padding: 12px 20px; margin: 8px 0; border-radius: 8px; background: #f7fafc; border: 1px solid #e2e8f0; transition: all 0.2s; cursor: pointer; }
+        .answer-option.correct { background: #c6f6d5; border-color: #9ae6b4; }
+        .answer-option:hover { background: #edf2f7; }
+        .status { padding: 20px; border-radius: 10px; margin: 20px 0; text-align: center; display: none; font-size: 1.1rem; }
+        .status.info { background: #bee3f8; color: #2a4365; display: block; }
+        .status.success { background: #c6f6d5; color: #22543d; display: block; }
+        .status.error { background: #fed7d7; color: #742a2a; display: block; }
+        .status.warning { background: #feebc8; color: #744210; display: block; }
+        .stats { display: flex; justify-content: space-around; background: white; padding: 20px; border-radius: 15px; margin: 25px 0; }
+        .stat-item { text-align: center; }
+        .stat-value { font-size: 2rem; font-weight: 700; color: #4b6cb7; }
+        .stat-label { color: #718096; font-size: 0.9rem; }
+        footer { text-align: center; padding: 30px; color: #718096; border-top: 1px solid #e2e8f0; margin-top: 40px; }
+        .hidden { display: none; }
+        .visible { display: block; }
+        .loader { border: 5px solid #f3f3f3; border-top: 5px solid #4b6cb7; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 20px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @media (max-width: 768px) {
+            .container { border-radius: 10px; }
+            header { padding: 25px; }
+            h1 { font-size: 2rem; }
+            main { padding: 20px; }
+            .options-grid { grid-template-columns: 1fr; }
+            .upload-area { padding: 30px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🧠 Générateur Intelligent de Quiz</h1>
+            <p class="subtitle">Transformez vos cours, TD et TP en quiz interactifs avec l'IA</p>
+        </header>
+
+        <main>
+            <!-- Section 2: Options -->
+            <section class="section">
+                <h2 class="section-title">1. Configurez votre quiz</h2>
+                <div class="options-grid">
+                    
+                    <div class="option-card">
+                        <div class="option-icon">📊</div>
+                        <div class="option-title">Nombre de Questions</div>
+                        <input type="range" id="questionCount" min="3" max="30" value="10" style="width:100%; margin:20px 0;">
+                        <div style="text-align:center;">
+                            <span id="countDisplay" style="font-weight:bold; font-size:1.5rem; color:#4b6cb7;">10</span>
+                            <span style="color:#718096;"> questions</span>
+                        </div>
+                    </div>
+                    <div class="option-card">
+                        <div class="option-icon">⚡</div>
+                        <div class="option-title">Niveau de Difficulté</div>
+                        <div style="margin-top:15px;">
+                            <select id="difficulty" class="form-select" style="width:100%; padding:12px; border-radius:8px; border:1px solid #cbd5e0; font-size:1rem;">
+                                <option value="auto">Auto-détection</option>
+                                <option value="facile">Facile</option>
+                                <option value="moyen">Moyen</option>
+                                <option value="difficile">Difficile</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Bouton Générer -->
+            <button id="generateBtn" class="btn btn-success btn-center" onclick="generateQuiz()">
+                🚀 Générer le Quiz Maintenant
+            </button>
+
+            <!-- Status -->
+            <div id="status" class="status info hidden">
+                <div id="statusText">Prêt à générer un quiz</div>
+                <div id="loader" class="loader hidden"></div>
+            </div>
+
+            <!-- Section 3: Résultats -->
+            <section id="resultsSection" class="section hidden">
+                <h2 class="section-title">3. Votre Quiz Généré</h2>
+                
+                <!-- Statistiques -->
+                <div id="quizStats" class="stats hidden">
+                    <div class="stat-item">
+                        <div class="stat-value" id="statQuestions">0</div>
+                        <div class="stat-label">Questions</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="statDifficulty">-</div>
+                        <div class="stat-label">Difficulté</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="statDuration">0</div>
+                        <div class="stat-label">min estimées</div>
+                    </div>
+                </div>
+                
+                <!-- Questions -->
+                <div id="quizResults"></div>
+
+                <!-- Boutons d'export -->
+                <div style="text-align:center; margin-top:40px;">
+                    <button class="btn btn-primary" onclick="exportQuiz('pdf')" style="margin-right:15px;">📥 Télécharger en PDF</button>
+                    <button class="btn btn-secondary" onclick="exportQuiz('json')">📊 Exporter en JSON</button>
+                    <button class="btn btn-secondary" onclick="startNewQuiz()" style="margin-left:15px;">🔄 Nouveau Quiz</button>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <p>Application Éducative Intelligente • Utilise l'IA pour améliorer l'apprentissage</p>
+            <p style="margin-top:10px; font-size:0.9rem;">
+                Fonctionnalités : Résumé automatique • Q/R • Génération de quiz • Cartes mentales • Résumé audio/vidéo
+            </p>
+        </footer>
+    </div>
+
+<script>
+function getApiPrefix() {
+    const match = window.location.pathname.match(/^\/qa/);
+    return match ? match[0] : '';
+}
+
+let currentQuizData = null;
+let docId = null;
+let documentText = null;
+
+function getQueryParam(name) {
+    const url = new URL(window.location.href);
+    return url.searchParams.get(name);
+}
+
+document.addEventListener('DOMContentLoaded', async function(){
+    updateStatus('👋 Bienvenue !', 'info');
+    document.getElementById('countDisplay').textContent = document.getElementById('questionCount').value;
+
+    docId = getQueryParam('doc_id');
+    if (docId) {
+        // Désactiver l'upload, masquer la section si elle existe
+        // document.getElementById('uploadArea')?.classList.add('hidden');
+        // Charger le texte du document via API
+        try {
+            const apiPrefix = getApiPrefix();
+            const resp = await fetch(`${apiPrefix}/document_text/${docId}`);
+            const data = await resp.json();
+            if (resp.ok && data.text) {
+                documentText = data.text;
+                updateStatus('Document chargé, prêt à générer un quiz.', 'success');
+            } else {
+                updateStatus('Erreur lors du chargement du document.', 'error');
+                document.getElementById('generateBtn').disabled = true;
+            }
+        } catch (e) {
+            updateStatus('Erreur lors du chargement du document.', 'error');
+            document.getElementById('generateBtn').disabled = true;
+        }
+    } else {
+        updateStatus('Aucun document sélectionné. Veuillez passer par la page document.', 'warning');
+        document.getElementById('generateBtn').disabled = true;
+    }
+});
+document.getElementById('questionCount').addEventListener('input', function() {
+    document.getElementById('countDisplay').textContent = this.value;
+});
+async function generateQuiz() {
+    const statusDiv = document.getElementById('status');
+    const loader = document.getElementById('loader');
+    const generateBtn = document.getElementById('generateBtn');
+
+    if (!docId || !documentText) {
+        updateStatus('Aucun document chargé.', 'error');
+        return;
+    }
+
+    generateBtn.disabled = true;
+    generateBtn.innerHTML = '⏳ Traitement en cours...';
+    statusDiv.classList.remove('hidden');
+    loader.classList.remove('hidden');
+    updateStatus('📤 Génération du quiz...', 'info');
+
+    const formData = new FormData();
+    formData.append('text', documentText);
+    formData.append('num_questions', document.getElementById('questionCount').value);
+    formData.append('difficulty', document.getElementById('difficulty').value);
+    formData.append('generator_type', 'advanced');
+    formData.append('doc_id', docId);
+
+    try {
+        const apiPrefix = getApiPrefix();
+        const response = await fetch(apiPrefix + '/generate_quiz', {method:'POST', body:formData});
+        if(!response.ok) throw new Error(`Erreur serveur: ${response.status}`);
+        const result = await response.json();
+
+        if(result.success){
+            updateStatus('✅ Quiz généré avec succès !', 'success');
+            currentQuizData = result.quiz;
+            displayQuiz(currentQuizData);
+        } else {
+            throw new Error(result.error || 'Erreur inconnue du serveur');
+        }
+    } catch(error){
+        console.error('Erreur:', error);
+        updateStatus(`❌ Échec: ${error.message}`, 'error');
+    } finally {
+        generateBtn.disabled = false;
+        generateBtn.innerHTML = '🚀 Générer le Quiz Maintenant';
+        loader.classList.add('hidden');
+    }
+}
+
+function displayQuiz(quizData){
+    const resultsSection = document.getElementById('resultsSection');
+    resultsSection.classList.remove('hidden');
+    document.getElementById('statQuestions').textContent = quizData.questions.length;
+    document.getElementById('quizStats').classList.remove('hidden');
+
+    const quizResults = document.getElementById('quizResults');
+    quizResults.innerHTML = '';
+
+    quizData.questions.forEach((q,index)=>{
+        const qCard = document.createElement('div');
+        qCard.className = 'question-card';
+        let html = `<div class="question-text">${index+1}. ${q.text}</div>`;
+
+        if(q.type==='mcq' && q.answers){
+            html += '<div class="answers">';
+            q.answers.forEach((a,i)=>{
+                html += `<label class="answer-option" id="q${index}a${i}">
+                            <input type="radio" name="question_${index}" value="${i}" style="margin-right:10px;">
+                            ${String.fromCharCode(65+i)}. ${a.text}
+                         </label>`;
+            });
+            html += '</div>';
+            html += `<button class="btn btn-primary" style="margin-top:15px;" onclick="checkAnswer(${index})">Valider</button>`;
+            html += `<div id="result_${index}" style="margin-top:10px; font-weight:bold;"></div>`;
+        } else {
+            html += `<div style="background:#feebc8; padding:15px; border-radius:8px;">📝 Question ouverte : l'étudiant doit rédiger une réponse.</div>`;
+        }
+
+        qCard.innerHTML = html;
+        quizResults.appendChild(qCard);
+    });
+}
+
+function checkAnswer(qIndex){
+    const quizData = currentQuizData.questions[qIndex];
+    const radios = document.getElementsByName(`question_${qIndex}`);
+    let selected = null;
+
+    radios.forEach(r => { if(r.checked) selected = parseInt(r.value); });
+
+    const resultDiv = document.getElementById(`result_${qIndex}`);
+
+    if(selected===null){
+        resultDiv.textContent = "⚠️ Veuillez choisir une réponse";
+        resultDiv.style.color="#742a2a";
+        return;
+    }
+
+    const answers = quizData.answers;
+    if(answers[selected].is_correct){
+        resultDiv.textContent = "✅ Bonne réponse !";
+        resultDiv.style.color="#38a169";
+    } else {
+        const correctIndex = answers.findIndex(a=>a.is_correct);
+        resultDiv.textContent = `❌ Mauvaise réponse. La bonne réponse était : ${String.fromCharCode(65+correctIndex)}. ${answers[correctIndex].text}`;
+        resultDiv.style.color="#e53e3e";
+    }
+
+    radios.forEach(r => r.disabled = true);
+}
+
+async function exportQuiz(format){
+    if(!currentQuizData){
+        updateStatus('❌ Aucun quiz à exporter.', 'error');
+        return;
+    }
+    updateStatus(`📤 Préparation de l'export ${format.toUpperCase()}...`, 'info');
+    try{
+        const apiPrefix = getApiPrefix();
+        const response = await fetch(apiPrefix + '/export_quiz',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({quiz:currentQuizData, format:format})
+        });
+        if(format==='json'){
+            const data = await response.json();
+            const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+            const url = window.URL.createObjectURL(blob);
+            const a=document.createElement('a');
+            a.href=url; a.download=`quiz_${currentQuizData.title||'generated'}.json`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a); window.URL.revokeObjectURL(url);
+            updateStatus(`✅ Quiz exporté en JSON !`, 'success');
+        } else if(format==='pdf'){
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a=document.createElement('a');
+            a.href=url; a.download=`quiz_${currentQuizData.title||'generated'}.pdf`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a); window.URL.revokeObjectURL(url);
+            updateStatus(`✅ Quiz exporté en PDF !`, 'success');
+        }
+    } catch(error){ console.error('Erreur export:',error); updateStatus(`❌ Échec: ${error.message}`, 'error'); }
+}
+
+function startNewQuiz(){
+    // Réinitialise uniquement l'UI du quiz, sans toucher à l'upload
+    document.getElementById('questionCount').value = 10;
+    document.getElementById('countDisplay').textContent = '10';
+    document.getElementById('difficulty').value = 'auto';
+    document.getElementById('resultsSection').classList.add('hidden');
+    document.getElementById('quizResults').innerHTML = '';
+    document.getElementById('quizStats').classList.add('hidden');
+    currentQuizData = null;
+    updateStatus('🔄 Prêt pour un nouveau quiz.', 'info');
+}
+
+function updateStatus(message,type='info'){
+    const statusDiv=document.getElementById('status');
+    const statusText=document.getElementById('statusText');
+    statusText.textContent=message;
+    statusDiv.className=`status ${type}`;
+    statusDiv.classList.remove('hidden');
+    if(type==='success') setTimeout(()=>{statusDiv.classList.add('hidden');},5000);
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+    updateStatus('👋 Bienvenue ! Sélectionnez un document pour commencer.', 'info');
+    document.getElementById('countDisplay').textContent = document.getElementById('questionCount').value;
+});
+{% if not session.get('etudiant_id') %}
+    <script>window.location.href = "{{ url_for('qa.login') }}";</script>
+{% endif %}
+</script>
+</body>
+</html>

@@ -1,0 +1,3187 @@
+{% extends "base.html" %}
+
+{% block title %}{{ document.filename }} - Q&A{% endblock %}
+
+{% block extra_css %}
+<style>
+
+    /* Styles pour la carte mentale interactive */
+/* Style NotebookLM */
+/* Style NotebookLM */
+/* Dans le CSS de votre page */
+.jsmind-node {
+    max-width: 400px !important;
+    word-wrap: break-word !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    padding: 12px 16px !important;
+    border-radius: 8px !important;
+    background: white !important;
+    border: 2px solid #e5e7eb !important;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1) !important;
+}
+
+.jsmind-node:hover {
+    border-color: #6366f1 !important;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1) !important;
+}
+
+/* Pour les nœuds avec beaucoup de texte */
+.jsmind-node .jsmind-inner {
+    max-height: none !important;
+    overflow: visible !important;
+    line-height: 1.5 !important;
+    font-size: 14px !important;
+}
+
+.notebook-controls {
+    font-family: 'Google Sans', 'Segoe UI', sans-serif;
+}
+
+.analysis-btn {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 1px 2px 0 rgba(60,64,67,0.3), 0 1px 3px 1px rgba(60,64,67,0.15);
+}
+
+.analysis-btn:hover:not(.active) {
+    transform: translateY(-2px);
+    box-shadow: 0 2px 4px 0 rgba(60,64,67,0.3), 0 4px 8px 3px rgba(60,64,67,0.15);
+}
+
+.analysis-btn.active {
+    box-shadow: 0 3px 5px 0 rgba(66,133,244,0.3), 0 6px 10px 4px rgba(66,133,244,0.15);
+}
+
+#notebookContainer {
+    font-family: 'Google Sans', 'Roboto', sans-serif;
+}
+
+#notebookContainer h3 {
+    font-family: 'Google Sans Display', 'Google Sans', sans-serif;
+}
+
+/* Animation pour les segments */
+@keyframes highlightSegment {
+    0% { background-color: #f8f9fa; }
+    50% { background-color: #e8f0fe; }
+    100% { background-color: #f8f9fa; }
+}
+
+.segment-highlight {
+    animation: highlightSegment 1.5s ease-in-out;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .analysis-selector {
+        flex-direction: column;
+    }
+    
+    .analysis-btn {
+        width: 100%;
+        margin-bottom: 0.5rem;
+    }
+    
+    .notebook-actions {
+        flex-direction: column;
+    }
+    
+    .notebook-actions button {
+        width: 100%;
+    }
+}
+
+/* Mode sombre */
+@media (prefers-color-scheme: dark) {
+    #notebookContainer {
+        background: #202124;
+        border-color: #5f6368;
+        color: #e8eaed;
+    }
+    
+    #notebookContainer h3,
+    #notebookContainer h4 {
+        color: #e8eaed;
+    }
+    
+    .analysis-btn {
+        background: linear-gradient(135deg, #5f6368 0%, #3c4043 100%);
+    }
+}
+/* Cartes thématiques */
+.theme-card {
+    transition: all 0.3s ease;
+}
+
+.theme-card:hover {
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .mode-selector {
+        flex-direction: column;
+    }
+    
+    #mindmapContainer {
+        padding: 0.5rem;
+    }
+}
+
+/* Print styles */
+@media print {
+    .mindmap-actions, .mindmap-controls {
+        display: none !important;
+    }
+    
+    #mindmapContainer {
+        box-shadow: none !important;
+        border: 1px solid #ccc !important;
+    }
+}
+/* Contrôles de navigation */
+.vis-navigation {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    padding: 5px;
+}
+
+/* Mode sombre pour la carte */
+@media (prefers-color-scheme: dark) {
+    #mindmapNetwork {
+        background: #1a1a1a;
+        border-color: #333;
+    }
+}
+    
+    /* === STYLES AMÉLIORÉS POUR INTERFACE ORGANISÉE === */
+    
+    /* Layout principal */
+    .container {
+        padding: 1.5rem;
+        max-width: 1400px;
+        margin: 0 auto;
+    }
+    
+    .header {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 12px;
+        margin-bottom: 2rem;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        border-left: 5px solid var(--primary);
+    }
+    
+    .header-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    
+    .header h1 {
+        color: var(--dark);
+        margin: 0;
+        font-size: 1.8rem;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    
+    .header h1 i {
+        color: var(--primary);
+    }
+    
+    /* Layout principal amélioré */
+    .main-layout {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2rem;
+        margin-bottom: 2rem;
+    }
+    
+    @media (max-width: 1024px) {
+        .main-layout {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    /* Sections */
+    .section {
+        background: white;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 6px 25px rgba(0,0,0,0.08);
+        display: flex;
+        flex-direction: column;
+        height: 650px;
+    }
+    
+    .section-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 1.5rem 2rem;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    
+    .section-header h2 {
+        color: white;
+        margin: 0;
+        font-size: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    
+    .section-header p {
+        color: rgba(255, 255, 255, 0.9);
+        margin: 8px 0 0 0;
+        font-size: 0.95rem;
+        opacity: 0.95;
+    }
+    
+    /* Chat Section */
+    .chat-container {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 1.5rem;
+    }
+    
+    .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem;
+        background: #f8f9ff;
+        border-radius: 12px;
+        margin-bottom: 1.5rem;
+        border: 1px solid #e0e7ff;
+    }
+    
+    .chat-input-container {
+        display: flex;
+        gap: 12px;
+        margin-top: auto;
+    }
+    
+    .chat-input {
+        flex: 1;
+        padding: 16px 20px;
+        border: 2px solid #e0e7ff;
+        border-radius: 12px;
+        font-size: 1rem;
+        transition: all 0.3s;
+        background: white;
+    }
+    
+    .chat-input:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+    }
+    
+    /* Tools Section */
+    .tools-section {
+        height: 650px;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .tools-tabs {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    
+    .tab-buttons {
+        display: flex;
+        background: white;
+        border-bottom: 2px solid #e0e7ff;
+        padding: 0 1.5rem;
+    }
+    
+    .tab-btn {
+        flex: 1;
+        padding: 18px 20px;
+        background: none;
+        border: none;
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--gray);
+        cursor: pointer;
+        transition: all 0.3s;
+        border-bottom: 3px solid transparent;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+    }
+    
+    .tab-btn.active {
+        color: var(--primary);
+        border-bottom-color: var(--primary);
+        background: linear-gradient(to bottom, rgba(102, 126, 234, 0.05), transparent);
+    }
+    
+    .tab-btn:hover:not(.active) {
+        color: var(--dark);
+        background: rgba(102, 126, 234, 0.03);
+    }
+    
+    /* Contenu des onglets avec barre déroulante */
+    .tab-content-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.5rem;
+        padding-right: 10px;
+    }
+    
+    /* Barre de défilement personnalisée */
+    .tab-content-wrapper::-webkit-scrollbar {
+        width: 8px;
+    }
+    
+    .tab-content-wrapper::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 10px;
+        margin: 5px;
+    }
+    
+    .tab-content-wrapper::-webkit-scrollbar-thumb {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 10px;
+    }
+    
+    .tab-content-wrapper::-webkit-scrollbar-thumb:hover {
+        background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+    }
+    
+    /* Contenu des onglets */
+    .tab-content {
+        display: none;
+        flex-direction: column;
+        height: 100%;
+        animation: fadeIn 0.3s ease-in;
+    }
+    
+    .tab-content.active {
+        display: flex;
+    }
+    
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
+    /* Formulaires améliorés */
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-group label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 0.75rem;
+        font-weight: 600;
+        color: var(--dark);
+        font-size: 0.95rem;
+    }
+    
+    .form-control {
+        width: 100%;
+        padding: 14px 18px;
+        border: 2px solid #e0e7ff;
+        border-radius: 10px;
+        font-size: 1rem;
+        transition: all 0.3s;
+        background: white;
+        color: var(--dark);
+    }
+    
+    .form-control:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+    }
+    
+    select.form-control {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%23667eea' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 18px center;
+        background-size: 16px;
+        padding-right: 45px;
+    }
+    
+    textarea.form-control {
+        min-height: 100px;
+        resize: vertical;
+    }
+    
+    /* Boutons améliorés */
+    .action-buttons, .quiz-buttons {
+        margin: 2rem 0;
+    }
+    
+    .btn {
+        padding: 14px 28px;
+        border: none;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 1rem;
+        cursor: pointer;
+        transition: all 0.3s;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+    }
+    
+    .btn-block {
+        display: block;
+        width: 100%;
+    }
+    
+    .btn-lg {
+        padding: 16px 32px;
+        font-size: 1.1rem;
+    }
+    
+    .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+    }
+    
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+    }
+    
+    .btn-success {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        color: white;
+    }
+    
+    .btn-success:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(16, 185, 129, 0.3);
+    }
+    
+    .btn-warning {
+        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        color: white;
+    }
+    
+    .btn-warning:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(245, 158, 11, 0.3);
+    }
+    
+    .btn-outline {
+        background: transparent;
+        border: 2px solid var(--primary);
+        color: var(--primary);
+    }
+    
+    .btn-outline:hover {
+        background: rgba(102, 126, 234, 0.05);
+    }
+    
+    .btn-secondary {
+        background: #6c757d;
+        color: white;
+    }
+    
+    .btn-secondary:hover {
+        background: #5a6268;
+        transform: translateY(-2px);
+    }
+    
+    .button-hint {
+        text-align: center;
+        margin-top: 12px;
+        color: var(--gray);
+        font-size: 0.9rem;
+    }
+    
+    .button-hint i {
+        margin-right: 5px;
+    }
+    
+    /* Configuration du quiz organisée */
+    .quiz-config {
+        background: #f8f9ff;
+        padding: 1.75rem;
+        border-radius: 12px;
+        margin-bottom: 1.5rem;
+        border: 1px solid #e0e7ff;
+    }
+    
+    .quiz-config h5 {
+        margin-top: 0;
+        margin-bottom: 1.5rem;
+        color: var(--dark);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .quiz-options-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+    
+    @media (max-width: 768px) {
+        .quiz-options-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    /* Features grid */
+    .features-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+        margin-top: 2rem;
+    }
+    
+    .feature-card {
+        background: white;
+        padding: 18px 15px;
+        border-radius: 10px;
+        text-align: center;
+        border: 1px solid #e0e7ff;
+        transition: all 0.3s;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+    }
+    
+    .feature-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        border-color: var(--primary);
+    }
+    
+    .feature-card i {
+        font-size: 1.8rem;
+    }
+    
+    .feature-card span {
+        font-size: 0.9rem;
+        color: var(--dark-gray);
+        font-weight: 500;
+        line-height: 1.4;
+    }
+    
+    /* Status containers */
+    .status-container {
+        background: #f0f4ff;
+        padding: 1.5rem;
+        border-radius: 12px;
+        margin: 1.5rem 0;
+        border: 1px solid #dbe4ff;
+    }
+    
+    .status-content {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+    
+    .spinner {
+        width: 24px;
+        height: 24px;
+        border: 3px solid rgba(102, 126, 234, 0.3);
+        border-radius: 50%;
+        border-top-color: var(--primary);
+        animation: spin 1s linear infinite;
+    }
+    
+    .status-text strong {
+        color: var(--dark);
+        font-size: 1.1rem;
+    }
+    
+    .status-text p {
+        color: var(--gray);
+        margin: 5px 0 0 0;
+    }
+    
+    /* Progress bar */
+    .progress-container {
+        margin-top: 1rem;
+    }
+    
+    .progress-bar {
+        height: 8px;
+        background: #e0e7ff;
+        border-radius: 4px;
+        overflow: hidden;
+        margin-bottom: 8px;
+    }
+    
+    .progress-fill {
+        height: 100%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        transition: width 0.5s ease;
+        border-radius: 4px;
+    }
+    
+    .progress-text {
+        display: flex;
+        justify-content: space-between;
+        color: var(--gray);
+        font-size: 0.9rem;
+    }
+    
+    /* Result containers */
+    .result-container {
+        background: #f0f9ff;
+        padding: 1.75rem;
+        border-radius: 12px;
+        margin: 1.5rem 0;
+        border: 1px solid #bae6fd;
+    }
+    
+    .result-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid rgba(186, 230, 253, 0.5);
+    }
+    
+    .result-header h4 {
+        margin: 0;
+        color: #0c4a6e;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .time-badge {
+        background: #dbeafe;
+        color: var(--primary);
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+    
+    /* Audio player */
+    .audio-player {
+        margin-top: 1rem;
+    }
+    
+    .audio-player audio {
+        width: 100%;
+        border-radius: 8px;
+        margin-bottom: 1.5rem;
+    }
+    
+    .audio-actions {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+    }
+    
+    /* PDF Viewer section */
+    .pdf-section {
+        background: white;
+        border-radius: 16px;
+        padding: 0;
+        overflow: hidden;
+        box-shadow: 0 6px 25px rgba(0,0,0,0.08);
+        margin-top: 2rem;
+    }
+    
+    .pdf-section .section-header {
+        padding: 1.25rem 2rem;
+        border-bottom: 1px solid #e0e7ff;
+    }
+    
+    .pdf-section .section-header h3 {
+        color: var(--dark);
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    
+    .pdf-viewer {
+        width: 100%;
+        height: 600px;
+        border: none;
+    }
+    
+    /* Modal styles */
+    .modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.5);
+        z-index: 2000;
+        display: none;
+        justify-content: center;
+        align-items: center;
+        backdrop-filter: blur(5px);
+        animation: fadeInOverlay 0.3s ease;
+    }
+    
+    .modal-overlay.active {
+        display: flex;
+    }
+    
+    @keyframes fadeInOverlay {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    
+    .modal-overlay .modal-content {
+        background: white;
+        padding: 2.5rem;
+        border-radius: 20px;
+        max-width: 500px;
+        width: 90%;
+        max-height: 85vh;
+        overflow-y: auto;
+        animation: modalSlide 0.4s ease-out;
+        box-shadow: 0 25px 50px rgba(0,0,0,0.25);
+        position: relative;
+    }
+    
+    @keyframes modalSlide {
+        from { 
+            transform: translateY(-30px) scale(0.95); 
+            opacity: 0; 
+        }
+        to { 
+            transform: translateY(0) scale(1); 
+            opacity: 1; 
+        }
+    }
+    
+    .close-modal {
+        position: absolute;
+        top: 1.5rem;
+        right: 1.5rem;
+        font-size: 1.8rem;
+        cursor: pointer;
+        color: var(--gray);
+        transition: color 0.3s;
+        background: none;
+        border: none;
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+    }
+    
+    .close-modal:hover {
+        color: var(--dark);
+        background: rgba(0,0,0,0.05);
+    }
+    
+    .modal-title {
+        color: var(--primary);
+        margin: 1.5rem 0 0.5rem;
+        text-align: center;
+        font-size: 1.5rem;
+    }
+    
+    .modal-message {
+        color: var(--gray);
+        text-align: center;
+        margin: 0;
+        font-size: 1rem;
+    }
+    
+    .spinner-large {
+        width: 70px;
+        height: 70px;
+        border: 5px solid rgba(102, 126, 234, 0.2);
+        border-radius: 50%;
+        border-top-color: var(--primary);
+        animation: spin 1s linear infinite;
+        margin: 0 auto;
+    }
+    
+    /* Modal quiz settings */
+    .modal-body {
+        margin: 2rem 0;
+    }
+    
+    .modal-actions {
+        margin-top: 2rem;
+    }
+    
+    /* Range input amélioré */
+    .form-range {
+        width: 100%;
+        height: 8px;
+        background: #e0e7ff;
+        border-radius: 4px;
+        outline: none;
+        -webkit-appearance: none;
+        margin: 1rem 0;
+    }
+    
+    .form-range::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 24px;
+        height: 24px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 50%;
+        cursor: pointer;
+        border: 3px solid white;
+        box-shadow: 0 2px 10px rgba(102, 126, 234, 0.5);
+    }
+    
+    .range-value {
+        text-align: center;
+        font-weight: 700;
+        color: var(--primary);
+        margin-top: 10px;
+        font-size: 1.2rem;
+        background: #f0f4ff;
+        padding: 8px 16px;
+        border-radius: 20px;
+        display: inline-block;
+    }
+    
+    /* Messages chat */
+    .message {
+        margin-bottom: 1.5rem;
+        animation: messageAppear 0.3s ease;
+    }
+    
+    @keyframes messageAppear {
+        from { 
+            opacity: 0; 
+            transform: translateY(10px); 
+        }
+        to { 
+            opacity: 1; 
+            transform: translateY(0); 
+        }
+    }
+    
+    .message-content {
+        padding: 1.25rem 1.5rem;
+        border-radius: 18px;
+        max-width: 85%;
+        line-height: 1.5;
+        position: relative;
+    }
+    
+    .message.user .message-content {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        margin-left: auto;
+        border-bottom-right-radius: 5px;
+    }
+    
+    .message.assistant .message-content {
+        background: #f0f4ff;
+        color: var(--dark);
+        margin-right: auto;
+        border-bottom-left-radius: 5px;
+        border: 1px solid #e0e7ff;
+    }
+    
+    .message.welcome .message-content {
+        background: linear-gradient(135deg, #f0f4ff 0%, #e0e7ff 100%);
+        border: 2px solid #dbe4ff;
+        text-align: center;
+        color: var(--dark);
+        max-width: 100%;
+    }
+    
+    /* Styles pour le modal historique */
+    .history-modal-content {
+        max-width: 800px;
+        max-height: 80vh;
+        padding: 0;
+        border-radius: 16px;
+        overflow: hidden;
+    }
+
+    .history-modal-body {
+        padding: 1.5rem;
+        max-height: 60vh;
+        overflow-y: auto;
+    }
+
+    /* Statistiques */
+    .history-stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .stat-card {
+        background: linear-gradient(135deg, #f8f9ff 0%, #e0e7ff 100%);
+        border-radius: 12px;
+        padding: 1.25rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        border: 1px solid #dbe4ff;
+        transition: transform 0.3s;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+
+    .stat-card i {
+        font-size: 2rem;
+        opacity: 0.8;
+    }
+
+    .stat-content {
+        flex: 1;
+    }
+
+    .stat-number {
+        display: block;
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--dark);
+        line-height: 1.2;
+    }
+
+    .stat-label {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--gray);
+        margin-top: 0.25rem;
+    }
+
+    /* Filtres */
+    .history-filters {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+        padding: 1rem;
+        background: #f8f9ff;
+        border-radius: 10px;
+        border: 1px solid #e0e7ff;
+    }
+
+    .filter-group label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+        font-weight: 600;
+        color: var(--dark);
+        font-size: 0.9rem;
+    }
+
+    .filter-control {
+        padding: 10px 14px;
+        font-size: 0.9rem;
+    }
+
+    /* Liste des audios */
+    .history-list-container {
+        background: white;
+        border-radius: 12px;
+        border: 1px solid #e0e7ff;
+        max-height: 300px;
+        overflow-y: auto;
+    }
+
+    .history-list {
+        padding: 1rem;
+    }
+
+    /* Élément audio */
+    .history-item {
+        display: flex;
+        align-items: center;
+        padding: 1rem 1.25rem;
+        background: white;
+        border: 1px solid #e0e7ff;
+        border-radius: 10px;
+        margin-bottom: 0.75rem;
+        transition: all 0.3s;
+        cursor: pointer;
+    }
+
+    .history-item:hover {
+        border-color: var(--primary);
+        background: rgba(102, 126, 234, 0.03);
+        transform: translateX(5px);
+    }
+
+    .history-item.active {
+        background: linear-gradient(135deg, #667eea10 0%, #764ba210 100%);
+        border-color: var(--primary);
+    }
+
+    .history-icon {
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 50%;
+        margin-right: 1rem;
+        flex-shrink: 0;
+    }
+
+    .history-content {
+        flex: 1;
+    }
+
+    .history-title {
+        font-weight: 600;
+        color: var(--dark);
+        margin-bottom: 0.25rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .history-meta {
+        display: flex;
+        gap: 1rem;
+        font-size: 0.85rem;
+        color: var(--gray);
+    }
+
+    .history-time {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .history-type {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        background: #e0e7ff;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 0.8rem;
+    }
+
+    .history-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-left: 1rem;
+    }
+
+    .action-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 1px solid #e0e7ff;
+        background: white;
+        color: var(--primary);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.3s;
+    }
+
+    .action-btn:hover {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+    }
+
+    /* État vide */
+    .empty-history {
+        text-align: center;
+        padding: 3rem 2rem;
+        color: var(--gray);
+    }
+
+    .empty-history i {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+        opacity: 0.3;
+    }
+
+    .empty-history h4 {
+        color: var(--dark);
+        margin-bottom: 0.5rem;
+    }
+
+    .empty-history p {
+        margin-bottom: 1.5rem;
+        max-width: 300px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    /* Modal footer */
+    .modal-footer {
+        padding: 1.25rem 1.5rem;
+        border-top: 1px solid #e0e7ff;
+        background: #f8f9ff;
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+    
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+        .container {
+            padding: 1rem;
+        }
+        
+        .header-content {
+            flex-direction: column;
+            align-items: stretch;
+            text-align: center;
+        }
+        
+        .header-actions {
+            display: flex;
+            justify-content: center;
+        }
+        
+        .features-grid {
+            grid-template-columns: 1fr;
+        }
+        
+        .tab-btn {
+            padding: 14px 12px;
+            font-size: 0.9rem;
+        }
+        
+        .pdf-viewer {
+            height: 400px;
+        }
+        
+        .section {
+            height: 550px;
+        }
+        
+        .history-stats {
+            grid-template-columns: 1fr;
+        }
+        
+        .history-filters {
+            grid-template-columns: 1fr;
+        }
+        
+        .history-item {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        
+        .history-actions {
+            margin-left: 0;
+            margin-top: 1rem;
+            align-self: flex-end;
+        }
+        
+        .modal-footer {
+            flex-direction: column;
+        }
+        
+        .modal-footer .btn {
+            width: 100%;
+        }
+    }
+    
+    /* Utilitaires */
+    .text-success { color: #10b981 !important; }
+    .text-danger { color: #ef4444 !important; }
+    .text-primary { color: var(--primary) !important; }
+    .text-warning { color: #f59e0b !important; }
+    .text-info { color: #0ea5e9 !important; }
+    .text-muted { color: var(--gray) !important; }
+    .text-center { text-align: center !important; }
+    
+    .mt-1 { margin-top: 0.5rem !important; }
+    .mt-2 { margin-top: 1rem !important; }
+    .mt-3 { margin-top: 1.5rem !important; }
+    .mt-4 { margin-top: 2rem !important; }
+    .mb-1 { margin-bottom: 0.5rem !important; }
+    .mb-2 { margin-bottom: 1rem !important; }
+    .mb-3 { margin-bottom: 1.5rem !important; }
+    .mb-4 { margin-bottom: 2rem !important; }
+    
+    .py-1 { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
+    .py-2 { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+    .py-3 { padding-top: 1.5rem !important; padding-bottom: 1.5rem !important; }
+
+/* ========== STYLES MINIMAP ========== */
+.mindmap-node {
+    transition: all 0.3s ease;
+    cursor: pointer;
+    position: relative;
+}
+
+.mindmap-node:hover {
+    transform: translateX(5px);
+    box-shadow: 0 5px 15px rgba(102, 126, 234, 0.2);
+}
+
+.mindmap-node::before {
+    content: '';
+    position: absolute;
+    left: -15px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 8px;
+    background: var(--primary);
+    border-radius: 50%;
+}
+
+.mindmap-child {
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.mindmap-child:hover {
+    background: #e0e7ff !important;
+    transform: translateX(5px);
+}
+
+/* Animation pour la génération */
+@keyframes pulse {
+    0% { opacity: 0.5; }
+    50% { opacity: 1; }
+    100% { opacity: 0.5; }
+}
+
+.generating {
+    animation: pulse 2s infinite;
+}
+
+/* Styles pour la vue plein écran */
+.mindmap-fullscreen {
+    background: white;
+    border-radius: 16px;
+    padding: 2rem;
+    height: 100%;
+    overflow: auto;
+}
+
+.mindmap-fullscreen h3 {
+    color: var(--primary);
+    border-bottom: 2px solid var(--primary-light);
+    padding-bottom: 1rem;
+    margin-bottom: 2rem;
+}
+   #mindmapContainer {
+        width: 100%;
+        height: 700px;
+        border: 1px solid #e0e0e0;
+        border-radius: 12px;
+        overflow: hidden;
+        margin-top: 20px;
+        background: white;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        position: relative;
+    }
+
+    .mindmap-header {
+        padding: 15px 20px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .mindmap-header h3 {
+        margin: 0;
+        color: white;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .mindmap-controls {
+        display: flex;
+        gap: 10px;
+    }
+
+    .mindmap-btn {
+        background: rgba(255,255,255,0.2);
+        border: 1px solid rgba(255,255,255,0.3);
+        color: white;
+        padding: 8px 15px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: all 0.3s;
+    }
+
+    .mindmap-btn:hover {
+        background: rgba(255,255,255,0.3);
+        transform: translateY(-2px);
+    }
+
+    /* Styles pour jsMind */
+    .jsmind-inner {
+        background: #f8f9ff !important;
+    }
+
+    .jsmind-node {
+        background: white !important;
+        border: 2px solid #667eea !important;
+        border-radius: 8px !important;
+        box-shadow: 0 3px 10px rgba(102, 126, 234, 0.2) !important;
+        transition: all 0.3s ease !important;
+    }
+
+    .jsmind-node:hover {
+        transform: scale(1.05) !important;
+        box-shadow: 0 5px 20px rgba(102, 126, 234, 0.3) !important;
+        border-color: #764ba2 !important;
+    }
+
+    .jsmind-node.selected {
+        background: #eef2ff !important;
+        border-color: #4f46e5 !important;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.3) !important;
+    }
+
+    /* Styles pour les différents types de nœuds */
+    .node-concept {
+        border-color: #10b981 !important;
+        background: #f0fdf4 !important;
+    }
+
+    .node-proof {
+        border-color: #f59e0b !important;
+        background: #fffbeb !important;
+    }
+
+    .node-implication {
+        border-color: #8b5cf6 !important;
+        background: #f5f3ff !important;
+    }
+
+    .node-root {
+        border-color: #ec4899 !important;
+        background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%) !important;
+        font-size: 16px !important;
+        font-weight: bold !important;
+        padding: 15px !important;
+    }
+
+    /* Lignes de connexion */
+    .jsmind-line {
+        stroke: #94a3b8 !important;
+        stroke-width: 2px !important;
+    }
+
+    .jsmind-line:hover {
+        stroke: #667eea !important;
+        stroke-width: 3px !important;
+    }
+
+
+</style>
+{% endblock %}
+
+{% block content %}
+
+
+<!-- Ajoutez dans la section <head> -->
+<!-- Dans votre base.html, ajoutez dans le <head> -->
+
+    <div class="header">
+        <div class="header-content">
+            <h1>
+                <i class="fas fa-file-alt"></i> {{ document.filename }}
+                <span class="sp-badge sp-type-{{ document.doc_type or 'cours' }}" style="vertical-align:middle; font-size:.85rem;">{{ document.type_label }}</span>
+            </h1>
+            <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center;">
+                <a href="{{ url_for('qa.assistant_page', doc_id=document.id) }}" class="sp-btn">
+                    {% if document.doc_type == 'td' %}<i class="fas fa-pencil-alt"></i> Assistant TD
+                    {% elif document.doc_type == 'tp' %}<i class="fas fa-flask"></i> Assistant TP
+                    {% else %}<i class="fas fa-book-open"></i> Fiche de cours{% endif %}
+                </a>
+                <a href="{{ url_for('qa.dashboard') }}" class="sp-btn sp-btn-ghost"><i class="fas fa-chart-line"></i> Tableau de bord</a>
+                <a href="{{ url_for('qa.logout') }}" class="btn-outline" style="margin-left:1.5rem; padding: 0.7rem 2rem; border-radius: 30px; border:2px solid var(--primary); color:var(--primary); font-weight:600;">
+                    <i class="fas fa-sign-out-alt"></i> Déconnexion
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Layout principal amélioré -->
+    <div class="main-layout">
+        <!-- SECTION GAUCHE : Chatbot -->
+        <div class="section chat-section">
+            <div class="section-header">
+                <h2><i class="fas fa-robot"></i> Assistant Q&A</h2>
+                <p>Posez vos questions sur le document</p>
+            </div>
+            
+            <div class="chat-container">
+                <div class="chat-messages" id="chatMessages">
+                    <div class="message welcome">
+                        <div class="message-content">
+                            <strong>👋 Bonjour !</strong><br>
+                            Je suis votre assistant IA. Posez-moi des questions sur <strong>{{ document.filename }}</strong>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="chat-input-container">
+                    <input type="text" id="questionInput" placeholder="Ex: Explique-moi le concept de..." class="chat-input">
+                    <button id="sendBtn" class="btn btn-primary">
+                        <i class="fas fa-paper-plane"></i> Envoyer
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION DROITE : Génération Audio et Quiz - AMÉLIORÉE -->
+        <div class="section tools-section">
+            <div class="section-header">
+                <h2><i class="fas fa-magic"></i> Outils Intelligents</h2>
+                <p>Générez des résumés audio et des quiz interactifs</p>
+            </div>
+
+            <!-- Tabs pour Audio et Quiz -->
+            <div class="tools-tabs">
+                <div class="tab-buttons">
+                    <button id="audioTabBtn" class="tab-btn active">
+                        <i class="fas fa-headphones"></i> Audio
+                    </button>
+                    <button id="quizTabBtn" class="tab-btn">
+                        <i class="fas fa-question-circle"></i> Quiz
+                    </button>
+                </div>
+
+                <!-- Contenu Audio Tab avec barre déroulante -->
+                <div id="audioTabContent" class="tab-content active">
+                    <div class="tab-content-wrapper">
+                        <div class="audio-controls">
+                            <!-- Type de résumé -->
+                            <div class="form-group">
+                                <label for="summaryType"><i class="fas fa-filter"></i> Type de résumé</label>
+                                <select id="summaryType" class="form-control">
+                                    <option value="cours">Résumé de cours</option>
+                                    <option value="td">Résumé de TD</option>
+                                    <option value="tp">Résumé de TP</option>
+                                    <option value="court">Version courte</option>
+                                    <option value="détaillé">Version détaillée</option>
+                                    <option value="custom">Personnalisé</option>
+                                </select>
+                            </div>
+
+                            <!-- Instructions personnalisées -->
+                            <div class="form-group" id="customInstructions" style="display: none;">
+                                <label for="customPrompt"><i class="fas fa-edit"></i> Instructions personnalisées</label>
+                                <textarea id="customPrompt" class="form-control" rows="3" 
+                                          placeholder="Ex: Focalise sur les concepts techniques, en particulier la partie méthodologie..."></textarea>
+                            </div>
+
+                            <!-- Boutons principaux -->
+                            <div class="action-buttons">
+                                <button id="generateAudioBtn" class="btn btn-success btn-lg btn-block">
+                                    <i class="fas fa-play-circle"></i> Générer l'Audio Complet
+                                </button>
+                                <div class="button-hint">
+                                    <small><i class="fas fa-info-circle"></i> Résumé + audio générés automatiquement</small>
+                                </div>
+
+                                <!-- StudyPilot : résumé écrit en PDF (même type de résumé que ci-dessus) -->
+                                <button id="summaryPdfBtn" class="btn btn-primary btn-lg btn-block mt-2">
+                                    <i class="fas fa-file-pdf"></i> Télécharger le résumé (PDF)
+                                </button>
+                                <label class="sp-small sp-muted" style="display:flex; gap:.4rem; align-items:center; margin-top:.4rem; cursor:pointer;">
+                                    <input type="checkbox" id="summaryPdfForce"> Régénérer (sinon le dernier résumé de ce type est réutilisé)
+                                </label>
+
+                                <!-- NOUVEAU BOUTON POUR L'HISTORIQUE -->
+                                <button id="showHistoryBtn" class="btn btn-outline btn-block mt-2">
+                                    <i class="fas fa-history"></i> Voir l'Historique
+                                </button>
+                            </div>
+
+                            <!-- État de génération -->
+                            <div id="generationStatus" class="status-container" style="display: none;">
+                                <div class="status-content">
+                                    <div class="spinner"></div>
+                                    <div class="status-text">
+                                        <strong id="statusTitle">Génération en cours</strong>
+                                        <p id="statusMessage">Préparation du résumé...</p>
+                                    </div>
+                                </div>
+                                <div class="progress-container">
+                                    <div class="progress-bar">
+                                        <div id="progressFill" class="progress-fill"></div>
+                                    </div>
+                                    <div class="progress-text">
+                                        <span id="progressText">0%</span>
+                                        <span>Veuillez patienter</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Résultat Audio -->
+                            <div id="audioResult" class="result-container" style="display: none;">
+                                <div class="result-header">
+                                    <h4><i class="fas fa-check-circle text-success"></i> Audio Prêt</h4>
+                                    <span id="audioTime" class="time-badge"></span>
+                                </div>
+                                
+                                <div class="audio-player">
+                                    <audio id="generatedAudio" controls style="width: 100%;">
+                                        Votre navigateur ne supporte pas l'audio.
+                                    </audio>
+                                    
+                                    <div class="audio-actions">
+                                        <a id="downloadAudio" class="btn btn-outline" download>
+                                            <i class="fas fa-download"></i> Télécharger
+                                        </a>
+                                        <button id="playAudio" class="btn btn-primary">
+                                            <i class="fas fa-play"></i> Lire
+                                        </button>
+                                        <button id="newAudio" class="btn btn-outline">
+                                            <i class="fas fa-redo"></i> Nouveau
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contenu Quiz Tab avec barre déroulante -->
+                <div id="quizTabContent" class="tab-content">
+                    <div class="tab-content-wrapper">
+                        <div class="quiz-controls">
+                            <!-- Configuration du quiz organisée -->
+                          
+
+                            <!-- Boutons Quiz -->
+                            <div class="quiz-buttons">
+                                <button id="quickQuizBtn" class="btn btn-warning btn-lg btn-block">
+                                    <i class="fas fa-bolt"></i> Quiz rapide (5 questions)
+                                </button>
+
+                                <div class="mt-3">
+                                    <button id="customQuizBtn" class="btn btn-primary btn-lg btn-block">
+                                        <i class="fas fa-cogs"></i> Quiz personnalisé
+                                    </button>
+                                </div>
+
+                                <div id="quizGenerationStatus" class="mt-3" style="display:none;">
+                                    <p id="quizStatusMessage" class="sp-small sp-muted"></p>
+                                    <div class="sp-progress"><span id="quizProgressFill" style="width:0%; background:var(--primary);"></span></div>
+                                    <span id="quizProgressText" class="sp-small sp-muted"></span>
+                                </div>
+
+                                <p class="sp-small sp-muted mt-3">
+                                    <i class="fas fa-check-circle"></i> Correction détaillée, explications des erreurs et suivi dans le
+                                    <a href="{{ url_for('qa.dashboard') }}">tableau de bord</a>.
+                                </p>
+                                <a class="sp-small" href="{{ url_for('qa.index_page') }}?doc_id={{ document.id }}" target="_blank" rel="noopener">
+                                    <i class="fas fa-file-export"></i> Générateur avec export PDF/JSON
+                                </a>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+<!-- SECTION NOTEBOOKLM INTELLIGENT -->
+<!-- SECTION NOTEBOOKLM INTELLIGENT -->
+<!-- SECTION NOTEBOOKLM INTELLIGENT -->
+    <div class="section" style="height: auto; min-height: 800px;">
+        <div class="section-header">
+            <h2><i class="fas fa-project-diagram"></i> Carte Mentale Interactive</h2>
+            <p>Visualisation des concepts et relations sous forme de nœuds connectés</p>
+        </div>
+        
+        <div class="tab-content-wrapper" style="height: 750px;">
+            <div class="action-buttons mb-3">
+                <button id="generateMindmapBtn" class="btn btn-primary btn-lg btn-block" 
+                        style="background: linear-gradient(135deg, #8B5CF6 0%, #EC4899 100%); 
+                               border: none; font-weight: 700; letter-spacing: 0.5px;">
+                    <i class="fas fa-project-diagram"></i> GÉNÉRER LA CARTE MENTALE
+                </button>
+                <div class="button-hint">
+                    <small><i class="fas fa-info-circle"></i> Diagramme interactif avec nœuds et connexions</small>
+                </div>
+            </div>
+            
+            <!-- Conteneur pour la carte mentale -->
+            <div id="mindmapContainer" style="display: none;">
+                <div class="mindmap-header">
+                    <h3><i class="fas fa-sitemap"></i> Carte Mentale du Document</h3>
+                    <div class="mindmap-controls">
+                        <button id="mindmapZoomIn" class="mindmap-btn">
+                            <i class="fas fa-search-plus"></i> Zoom
+                        </button>
+                        <button id="mindmapZoomOut" class="mindmap-btn">
+                            <i class="fas fa-search-minus"></i> Dézoom
+                        </button>
+                        <button id="mindmapCenter" class="mindmap-btn" title="Afficher toute la carte">
+                            <i class="fas fa-expand"></i> Ajuster
+                        </button>
+                        <button id="mindmapPoints" class="mindmap-btn active" title="Afficher / masquer les points clés">
+                            <i class="fas fa-list-ul"></i> Points clés
+                        </button>
+                        <button id="mindmapRegenerate" class="mindmap-btn" title="Régénérer la carte mentale">
+                            <i class="fas fa-redo"></i> Régénérer
+                        </button>
+                        <button id="mindmapExport" class="mindmap-btn">
+                            <i class="fas fa-download"></i> Exporter
+                        </button>
+                    </div>
+                </div>
+                <div id="jsmind_container" style="width:100%; height:calc(100% - 60px);"></div>
+            </div>
+            
+            <!-- Panneau de détails -->
+            <div id="nodeDetails" class="result-container" style="display: none; margin-top: 20px;">
+                <div class="result-header">
+                    <h4><i class="fas fa-info-circle text-primary"></i> Détails du Nœud</h4>
+                </div>
+                <div id="nodeContent" style="padding: 15px; line-height: 1.6;">
+                    <!-- Contenu dynamique -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ... (votre contenu existant: PDF viewer) ... -->
+</div>
+
+<!-- Modal de chargement -->
+<div id="mindmapLoadingModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+        <div class="spinner-large"></div>
+        <h3 class="modal-title">Génération de la carte mentale</h3>
+        <p class="modal-message">Création des nœuds et connexions...</p>
+    </div>
+</div>
+
+
+<!-- CONTAINER POUR LA CARTE MENTALE (sera rempli dynamiquement) -->
+<div id="mindmapFullContainer" style="display: none; margin-top: 2rem;"></div>
+
+    <!-- PDF Viewer en bas -->
+     <br><br><br>
+    <div class="pdf-section">
+        <div class="section-header">
+            <h3><i class="fas fa-file-pdf"></i> Visualisation du Document</h3>
+        </div>
+        <iframe src="{{ url_for('qa.serve_pdf', doc_id=document.id) }}" 
+                class="pdf-viewer" 
+                id="pdf-viewer"
+                title="Document PDF"></iframe>
+    </div>
+</div>
+
+<!-- Modal de chargement -->
+<div id="loadingModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+        <div class="spinner-large"></div>
+        <h3 id="loadingTitle" class="modal-title">Traitement en cours</h3>
+        <p id="loadingMessage" class="modal-message"></p>
+    </div>
+</div>
+
+<!-- Modal Quiz Settings -->
+<div id="quizSettingsModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+        <button class="close-modal">&times;</button>
+        <h3><i class="fas fa-cogs"></i> Paramètres Avancés du Quiz</h3>
+        
+        <div class="modal-body">
+            <div class="form-group">
+                <label><i class="fas fa-list-ol"></i> Nombre de questions</label>
+                <input type="range" id="modalNumQuestions" min="1" max="20" value="5" class="form-range">
+                <div class="range-value" id="rangeValue">5 questions</div>
+            </div>
+            
+            <div class="form-group">
+                <label><i class="fas fa-chart-line"></i> Difficulté</label>
+                <select id="modalQuizDifficulty" class="form-control">
+                    <option value="easy">Facile</option>
+                    <option value="medium" selected>Moyen</option>
+                    <option value="hard">Difficile</option>
+                    <option value="mixed">Mixte</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label><i class="fas fa-tag"></i> Thème spécifique</label>
+                <input type="text" id="modalQuizTopic" class="form-control" 
+                       placeholder="Ex: Programmation orientée objet, Algèbre linéaire...">
+            </div>
+            
+            <div class="form-group">
+                <label><i class="fas fa-question-circle"></i> Type de questions</label>
+                <select id="modalQuestionType" class="form-control">
+                    <option value="multiple_choice" selected>Choix multiples</option>
+                    <option value="true_false">Vrai/Faux</option>
+                    <option value="mixed">Mixte (recommandé)</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="modal-actions">
+            <button id="startQuizBtn" class="btn btn-success btn-lg btn-block">
+                <i class="fas fa-play"></i> Générer et Démarrer
+            </button>
+            <button id="cancelQuizBtn" class="btn btn-outline btn-block mt-2">
+                <i class="fas fa-times"></i> Annuler
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal pour l'historique des audios -->
+<div id="historyModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content history-modal-content">
+        <div class="modal-header">
+            <h3><i class="fas fa-history"></i> Historique des Audios</h3>
+            <button class="close-modal" onclick="closeHistoryModal()">&times;</button>
+        </div>
+        
+        <div class="modal-body history-modal-body">
+            <!-- Statistiques -->
+            <div class="history-stats">
+                <div class="stat-card">
+                    <i class="fas fa-headphones text-primary"></i>
+                    <div class="stat-content">
+                        <span class="stat-number" id="totalAudios">0</span>
+                        <span class="stat-label">Audios générés</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-clock text-warning"></i>
+                    <div class="stat-content">
+                        <span class="stat-number" id="lastAudioTime">--:--</span>
+                        <span class="stat-label">Dernier audio</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-chart-pie text-success"></i>
+                    <div class="stat-content">
+                        <span class="stat-number" id="favoriteType">--</span>
+                        <span class="stat-label">Type préféré</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Filtres -->
+            <div class="history-filters">
+                <div class="filter-group">
+                    <label for="filterType"><i class="fas fa-filter"></i> Filtrer par type</label>
+                    <select id="filterType" class="form-control filter-control">
+                        <option value="all">Tous les types</option>
+                        <option value="cours">Cours</option>
+                        <option value="td">TD</option>
+                        <option value="tp">TP</option>
+                        <option value="court">Court</option>
+                        <option value="détaillé">Détaillé</option>
+                        <option value="custom">Personnalisé</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="sortBy"><i class="fas fa-sort"></i> Trier par</label>
+                    <select id="sortBy" class="form-control filter-control">
+                        <option value="newest">Plus récent</option>
+                        <option value="oldest">Plus ancien</option>
+                        <option value="type">Type</option>
+                    </select>
+                </div>
+            </div>
+            
+            <!-- Liste des audios avec barre de défilement -->
+            <div class="history-list-container">
+                <div id="historyList" class="history-list">
+                    <div class="empty-history">
+                        <i class="fas fa-headphones-slash"></i>
+                        <h4>Aucun audio généré</h4>
+                        <p>Générez votre premier audio pour commencer votre historique.</p>
+                        <button class="btn btn-primary" onclick="closeHistoryModal(); generateCompleteAudio();">
+                            <i class="fas fa-play-circle"></i> Générer un audio
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="clearHistory()">
+                <i class="fas fa-trash"></i> Effacer l'historique
+            </button>
+            <button class="btn btn-primary" onclick="closeHistoryModal()">
+                <i class="fas fa-times"></i> Fermer
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+
+<script>
+    
+    // ========== ÉLÉMENTS DU DOM ==========
+    // Chat
+    const chatMessages = document.getElementById('chatMessages');
+    const questionInput = document.getElementById('questionInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const docId = {{ document.id }};
+    
+    // Audio
+    const summaryTypeSelect = document.getElementById('summaryType');
+    const customInstructionsDiv = document.getElementById('customInstructions');
+    const customPrompt = document.getElementById('customPrompt');
+    // Type de résumé présélectionné selon le type du document (cours, TD, TP)
+    if (summaryTypeSelect) summaryTypeSelect.value = {{ (document.doc_type or 'cours')|tojson }};
+    const generateAudioBtn = document.getElementById('generateAudioBtn');
+    const generationStatus = document.getElementById('generationStatus');
+    const statusTitle = document.getElementById('statusTitle');
+    const statusMessage = document.getElementById('statusMessage');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+    const audioResult = document.getElementById('audioResult');
+    const generatedAudio = document.getElementById('generatedAudio');
+    const downloadAudio = document.getElementById('downloadAudio');
+    const playAudio = document.getElementById('playAudio');
+    const newAudio = document.getElementById('newAudio');
+    const audioTime = document.getElementById('audioTime');
+    
+    // Quiz
+    const audioTabBtn = document.getElementById('audioTabBtn');
+    const quizTabBtn = document.getElementById('quizTabBtn');
+    const audioTabContent = document.getElementById('audioTabContent');
+    const quizTabContent = document.getElementById('quizTabContent');
+    const quickQuizBtn = document.getElementById('quickQuizBtn');
+    const customQuizBtn = document.getElementById('customQuizBtn');
+    const quizDifficulty = document.getElementById('quizDifficulty');
+    const numQuestions = document.getElementById('numQuestions');
+    const quizTopic = document.getElementById('quizTopic');
+    const quizGenerationStatus = document.getElementById('quizGenerationStatus');
+    const quizStatusMessage = document.getElementById('quizStatusMessage');
+    const quizProgressFill = document.getElementById('quizProgressFill');
+    const quizProgressText = document.getElementById('quizProgressText');
+    
+    // Modals
+    const loadingModal = document.getElementById('loadingModal');
+    const loadingTitle = document.getElementById('loadingTitle');
+    const loadingMessage = document.getElementById('loadingMessage');
+    const quizSettingsModal = document.getElementById('quizSettingsModal');
+    const startQuizBtn = document.getElementById('startQuizBtn');
+    const cancelQuizBtn = document.getElementById('cancelQuizBtn');
+    const closeModalBtns = document.querySelectorAll('.close-modal');
+    const modalNumQuestions = document.getElementById('modalNumQuestions');
+    const modalQuizDifficulty = document.getElementById('modalQuizDifficulty');
+    const modalQuizTopic = document.getElementById('modalQuizTopic');
+    const modalQuestionType = document.getElementById('modalQuestionType');
+    const rangeValue = document.getElementById('rangeValue');
+    
+    // NOUVEAUX ÉLÉMENTS POUR L'HISTORIQUE
+    const showHistoryBtn = document.getElementById('showHistoryBtn');
+    const historyModal = document.getElementById('historyModal');
+    const filterType = document.getElementById('filterType');
+    const sortBy = document.getElementById('sortBy');
+    const totalAudios = document.getElementById('totalAudios');
+    const lastAudioTime = document.getElementById('lastAudioTime');
+    const favoriteType = document.getElementById('favoriteType');
+    
+    // ========== VARIABLES GLOBALES ==========
+    let audioHistory = JSON.parse(localStorage.getItem(`audioHistory_${docId}`)) || [];
+    let currentTab = 'audio';
+    
+    // ========== FONCTIONS CHAT ==========
+    function addMessage(content, isUser) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `message ${isUser ? 'user' : 'assistant'}`;
+        msgDiv.innerHTML = `<div class="message-content">${content}</div>`;
+        chatMessages.appendChild(msgDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function addLoading() {
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'message assistant loading';
+        loadingDiv.id = 'loadingMsg';
+        loadingDiv.innerHTML = `
+            <div class="message-content">
+                <div class="spinner" style="display: inline-block; margin-right: 10px;"></div>
+                <span>Réflexion en cours...</span>
+            </div>
+        `;
+        chatMessages.appendChild(loadingDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function removeLoading() {
+        const loading = document.getElementById('loadingMsg');
+        if (loading) loading.remove();
+    }
+
+    async function sendQuestion() {
+        const question = questionInput.value.trim();
+        if (!question) {
+            toastr.warning('Veuillez entrer une question');
+            questionInput.focus();
+            return;
+        }
+
+        addMessage(question, true);
+        questionInput.value = '';
+        addLoading();
+        sendBtn.disabled = true;
+        sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+        try {
+            const response = await fetch('/qa/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question: question, doc_id: docId })
+            });
+
+            const data = await response.json();
+            
+            if (response.ok) {
+                removeLoading();
+                addMessage(data.answer, false);
+                toastr.success('Réponse reçue avec succès !');
+            } else {
+                throw new Error(data.error || 'Erreur lors de la récupération de la réponse');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            removeLoading();
+            addMessage('Désolé, une erreur est survenue. Veuillez réessayer.', false);
+            toastr.error('Erreur: ' + error.message);
+        } finally {
+            sendBtn.disabled = false;
+            sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Envoyer';
+            questionInput.focus();
+        }
+    }
+
+    // ========== FONCTIONS AUDIO ==========
+    async function generateCompleteAudio() {
+        const type = summaryTypeSelect.value;
+        const instructions = customPrompt?.value.trim() || '';
+        
+        // Validation
+        if (type === 'custom' && !instructions) {
+            toastr.warning('Veuillez saisir des instructions pour le résumé personnalisé');
+            customInstructionsDiv.style.display = 'block';
+            customPrompt.focus();
+            return;
+        }
+
+        // Démarrer le processus
+        startAudioGeneration();
+
+        try {
+            // Étape 1: Initialisation
+            updateAudioProgress('Initialisation...', 10);
+            
+            // Étape 2: Génération du résumé
+            updateAudioProgress('Génération du résumé IA...', 30);
+            
+            const response = await fetch(`/qa/summary/perfect_audio/${docId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    type: type,
+                    instructions: instructions
+                })
+            });
+
+            // Étape 3: Synthèse vocale
+            updateAudioProgress('Synthèse vocale en cours...', 70);
+            
+            const data = await response.json();
+            
+            if (!response.ok) {
+                throw new Error(data.error || 'Échec de génération de l\'audio');
+            }
+
+            // Étape 4: Finalisation
+            updateAudioProgress('Finalisation...', 90);
+            
+            // Succès !
+            setTimeout(() => {
+                finishAudioGeneration(data.audio_url, data.timestamp || new Date().toLocaleTimeString());
+                toastr.success('Audio généré avec succès !');
+            }, 1000);
+
+        } catch (error) {
+            console.error('Error:', error);
+            generationStatus.style.display = 'none';
+            generateAudioBtn.disabled = false;
+            generateAudioBtn.innerHTML = '<i class="fas fa-play-circle"></i> Générer l\'Audio Complet';
+            toastr.error('Erreur: ' + error.message);
+        }
+    }
+
+    function startAudioGeneration() {
+        generationStatus.style.display = 'block';
+        audioResult.style.display = 'none';
+        generateAudioBtn.disabled = true;
+        generateAudioBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Génération...';
+        
+        // Afficher le modal de chargement
+        loadingTitle.textContent = 'Génération Audio en Cours';
+        loadingMessage.textContent = 'Le résumé et l\'audio sont en cours de création...';
+        loadingModal.style.display = 'flex';
+    }
+
+    function updateAudioProgress(message, percent) {
+        statusMessage.textContent = message;
+        progressFill.style.width = `${percent}%`;
+        progressText.textContent = `${percent}%`;
+        loadingMessage.textContent = message;
+    }
+
+    function finishAudioGeneration(audioUrl, timestamp) {
+        setTimeout(() => {
+            generationStatus.style.display = 'none';
+            loadingModal.style.display = 'none';
+            
+            // Réactiver le bouton
+            generateAudioBtn.disabled = false;
+            generateAudioBtn.innerHTML = '<i class="fas fa-play-circle"></i> Générer l\'Audio Complet';
+            
+            // Afficher le résultat audio
+            generatedAudio.src = audioUrl;
+            downloadAudio.href = audioUrl;
+            downloadAudio.download = `resume_${docId}_${Date.now()}.mp3`;
+            audioTime.textContent = timestamp;
+            audioResult.style.display = 'block';
+            
+            // Ajouter à l'historique
+            addToAudioHistory(audioUrl, timestamp);
+            
+            // Jouer automatiquement après un court délai
+            setTimeout(() => {
+                generatedAudio.play();
+            }, 300);
+        }, 500);
+    }
+
+    function getAudioTypeLabel(type) {
+        const labels = {
+            'cours': '📚 Cours',
+            'td': '📝 TD',
+            'tp': '🔬 TP',
+            'court': '⚡ Court',
+            'détaillé': '📋 Détaillé',
+            'custom': '🎯 Personnalisé'
+        };
+        return labels[type] || type;
+    }
+
+    // ========== FONCTIONS POUR L'HISTORIQUE ==========
+    function addToAudioHistory(audioUrl, timestamp) {
+        const type = summaryTypeSelect.value;
+        const historyItem = {
+            url: audioUrl,
+            type: type,
+            timestamp: timestamp,
+            date: new Date().toISOString()
+        };
+        
+        audioHistory.unshift(historyItem);
+        if (audioHistory.length > 10) {
+            audioHistory = audioHistory.slice(0, 10);
+        }
+        
+        // Sauvegarder dans localStorage
+        localStorage.setItem(`audioHistory_${docId}`, JSON.stringify(audioHistory));
+        
+        // Mettre à jour l'UI
+        updateHistoryModalUI();
+    }
+
+    function openHistoryModal() {
+        historyModal.style.display = 'flex';
+        updateHistoryModalUI();
+        // Bloquer le défilement de la page
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeHistoryModal() {
+        historyModal.style.display = 'none';
+        // Réactiver le défilement
+        document.body.style.overflow = '';
+    }
+
+    function updateHistoryModalUI() {
+        updateHistoryStats();
+        renderFilteredHistory();
+    }
+
+    function updateHistoryStats() {
+        // Mettre à jour les statistiques
+        totalAudios.textContent = audioHistory.length;
+        
+        if (audioHistory.length > 0) {
+            // Dernier audio
+            lastAudioTime.textContent = audioHistory[0].timestamp;
+            
+            // Type le plus utilisé
+            const typeCount = {};
+            audioHistory.forEach(item => {
+                typeCount[item.type] = (typeCount[item.type] || 0) + 1;
+            });
+            
+            let maxCount = 0;
+            let favorite = '--';
+            Object.entries(typeCount).forEach(([type, count]) => {
+                if (count > maxCount) {
+                    maxCount = count;
+                    favorite = getAudioTypeLabel(type);
+                }
+            });
+            favoriteType.textContent = favorite;
+        } else {
+            lastAudioTime.textContent = '--:--';
+            favoriteType.textContent = '--';
+        }
+    }
+
+    function renderFilteredHistory() {
+        const historyListContainer = document.getElementById('historyList');
+        
+        if (audioHistory.length === 0) {
+            historyListContainer.innerHTML = `
+                <div class="empty-history">
+                    <i class="fas fa-headphones-slash"></i>
+                    <h4>Aucun audio généré</h4>
+                    <p>Générez votre premier audio pour commencer votre historique.</p>
+                    <button class="btn btn-primary" onclick="closeHistoryModal(); generateCompleteAudio();">
+                        <i class="fas fa-play-circle"></i> Générer un audio
+                    </button>
+                </div>
+            `;
+            return;
+        }
+        
+        // Appliquer les filtres
+        let filteredHistory = [...audioHistory];
+        
+        // Filtre par type
+        const selectedType = filterType.value;
+        if (selectedType !== 'all') {
+            filteredHistory = filteredHistory.filter(item => item.type === selectedType);
+        }
+        
+        // Tri
+        switch(sortBy.value) {
+            case 'newest':
+                filteredHistory.sort((a, b) => new Date(b.date) - new Date(a.date));
+                break;
+            case 'oldest':
+                filteredHistory.sort((a, b) => new Date(a.date) - new Date(b.date));
+                break;
+            case 'type':
+                filteredHistory.sort((a, b) => a.type.localeCompare(b.type));
+                break;
+        }
+        
+        // Rendre la liste
+        historyListContainer.innerHTML = filteredHistory.map((item, index) => `
+            <div class="history-item ${index === 0 ? 'active' : ''}" onclick="playHistoryAudio('${item.url}', '${item.type}')">
+                <div class="history-icon">
+                    <i class="fas fa-headphones"></i>
+                </div>
+                <div class="history-content">
+                    <div class="history-title">
+                        ${getAudioTypeLabel(item.type)}
+                        ${index === 0 ? '<span class="badge" style="background: #10b981; color: white; padding: 2px 8px; border-radius: 10px; font-size: 0.7rem;">Dernier</span>' : ''}
+                    </div>
+                    <div class="history-meta">
+                        <span class="history-time">
+                            <i class="far fa-clock"></i> ${item.timestamp}
+                        </span>
+                        <span class="history-type">
+                            <i class="fas fa-tag"></i> ${item.type}
+                        </span>
+                    </div>
+                </div>
+                <div class="history-actions">
+                    <button class="action-btn" onclick="event.stopPropagation(); playHistoryAudio('${item.url}', '${item.type}')" title="Écouter">
+                        <i class="fas fa-play"></i>
+                    </button>
+                    <button class="action-btn" onclick="event.stopPropagation(); downloadHistoryAudio('${item.url}')" title="Télécharger">
+                        <i class="fas fa-download"></i>
+                    </button>
+                    <button class="action-btn" onclick="event.stopPropagation(); deleteHistoryItem('${item.date}')" title="Supprimer">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function playHistoryAudio(url, type) {
+        generatedAudio.src = url;
+        generatedAudio.play();
+        toastr.info(`Lecture de l'audio ${getAudioTypeLabel(type)}`);
+        closeHistoryModal();
+    }
+
+    function downloadHistoryAudio(url) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `audio_${docId}_${Date.now()}.mp3`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        toastr.success('Téléchargement démarré');
+    }
+
+    function deleteHistoryItem(date) {
+        const confirmDelete = confirm('Voulez-vous vraiment supprimer cet audio de l\'historique ?');
+        if (!confirmDelete) return;
+        
+        audioHistory = audioHistory.filter(item => item.date !== date);
+        localStorage.setItem(`audioHistory_${docId}`, JSON.stringify(audioHistory));
+        
+        // Mettre à jour l'UI
+        updateHistoryModalUI();
+        toastr.success('Audio supprimé de l\'historique');
+    }
+
+    function clearHistory() {
+        const confirmClear = confirm('Voulez-vous vraiment effacer tout l\'historique des audios ?');
+        if (!confirmClear) return;
+        
+        audioHistory = [];
+        localStorage.removeItem(`audioHistory_${docId}`);
+        
+        // Mettre à jour l'UI
+        updateHistoryModalUI();
+        toastr.success('Historique effacé');
+    }
+
+    // ========== FONCTIONS QUIZ ==========
+    async function startQuickQuiz() {
+        await startQuiz({
+            num_questions: 5,
+            difficulty: 'medium',
+            topic: null
+        });
+    }
+
+    async function startCustomQuiz() {
+        // Remplir le modal avec les valeurs actuelles (si ces champs existent sur la page)
+        if (numQuestions) modalNumQuestions.value = numQuestions.value;
+        if (quizDifficulty) modalQuizDifficulty.value = quizDifficulty.value;
+        if (quizTopic) modalQuizTopic.value = quizTopic.value;
+        
+        // Afficher le modal
+        quizSettingsModal.style.display = 'flex';
+    }
+
+    async function startQuiz(params) {
+        // Démarrer la génération du quiz
+        startQuizGeneration();
+        
+        try {
+            updateQuizProgress('Création des questions...', 30);
+            
+            const response = await fetch(`/qa/quiz/generate/${docId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    num_questions: parseInt(params.num_questions),
+                    difficulty: params.difficulty,
+                    topic: params.topic || null,
+                    question_type: params.question_type || 'multiple_choice'
+                })
+            });
+            
+            updateQuizProgress('Finalisation du quiz...', 70);
+            
+            const data = await response.json();
+            
+            if (!response.ok) {
+                throw new Error(data.error || 'Échec de génération du quiz');
+            }
+            
+            updateQuizProgress('Redirection vers le quiz...', 90);
+
+            // Rediriger vers le quiz enregistré en base
+            finishQuizGeneration();
+            window.location.href = data.redirect;
+            
+        } catch (error) {
+            console.error('Error:', error);
+            finishQuizGeneration();
+            toastr.error('Erreur: ' + error.message);
+        }
+    }
+
+    function startQuizGeneration() {
+        quizGenerationStatus.style.display = 'block';
+        loadingTitle.textContent = 'Génération du Quiz';
+        loadingMessage.textContent = 'Création de questions personnalisées...';
+        loadingModal.style.display = 'flex';
+    }
+
+    function updateQuizProgress(message, percent) {
+        quizStatusMessage.textContent = message;
+        quizProgressFill.style.width = `${percent}%`;
+        quizProgressText.textContent = `${percent}%`;
+        loadingMessage.textContent = message;
+    }
+
+    function finishQuizGeneration() {
+        setTimeout(() => {
+            quizGenerationStatus.style.display = 'none';
+            loadingModal.style.display = 'none';
+            quizSettingsModal.style.display = 'none';
+        }, 500);
+    }
+
+    // ========== FONCTIONS TABS ==========
+    function switchTab(tabName) {
+        // Mettre à jour les boutons
+        audioTabBtn.classList.toggle('active', tabName === 'audio');
+        quizTabBtn.classList.toggle('active', tabName === 'quiz');
+        
+        // Mettre à jour le contenu avec animation
+        const hideTab = tabName === 'audio' ? quizTabContent : audioTabContent;
+        const showTab = tabName === 'audio' ? audioTabContent : quizTabContent;
+        
+        hideTab.classList.remove('active');
+        showTab.classList.add('active');
+        
+        currentTab = tabName;
+        
+        // Scroll to top
+        const wrapper = showTab.querySelector('.tab-content-wrapper');
+        if (wrapper) {
+            wrapper.scrollTop = 0;
+        }
+        
+        toastr.info(`Onglet ${tabName === 'audio' ? 'Audio' : 'Quiz'} activé`);
+    }
+    
+    // ========== ÉVÉNEMENTS ==========
+    
+    // Chat
+    sendBtn.addEventListener('click', sendQuestion);
+    questionInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendQuestion();
+    });
+
+    // Audio
+    generateAudioBtn.addEventListener('click', generateCompleteAudio);
+
+    // Résumé PDF : le serveur génère le résumé structuré puis renvoie le fichier
+    const summaryPdfBtn = document.getElementById('summaryPdfBtn');
+    summaryPdfBtn.addEventListener('click', async () => {
+        const type = summaryTypeSelect.value;
+        const instructions = customPrompt?.value.trim() || '';
+        if (type === 'custom' && !instructions) {
+            toastr.warning('Veuillez saisir des instructions pour le résumé personnalisé');
+            customInstructionsDiv.style.display = 'block';
+            customPrompt.focus();
+            return;
+        }
+        const original = summaryPdfBtn.innerHTML;
+        summaryPdfBtn.disabled = true;
+        summaryPdfBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Rédaction du résumé…';
+        try {
+            const response = await fetch(`/qa/summary/pdf/${docId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ type, instructions, force: document.getElementById('summaryPdfForce').checked })
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || `Erreur ${response.status}`);
+            }
+            const blob = await response.blob();
+            const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(response.headers.get('Content-Disposition') || '');
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = match ? decodeURIComponent(match[1]) : `resume_${docId}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            toastr.success('Résumé PDF téléchargé');
+        } catch (error) {
+            toastr.error('Résumé PDF impossible : ' + error.message);
+        } finally {
+            summaryPdfBtn.disabled = false;
+            summaryPdfBtn.innerHTML = original;
+        }
+    });
+    playAudio.addEventListener('click', () => {
+        generatedAudio.play();
+        toastr.info('Lecture démarrée');
+    });
+    newAudio.addEventListener('click', () => {
+        audioResult.style.display = 'none';
+        generateCompleteAudio();
+    });
+
+    summaryTypeSelect.addEventListener('change', function() {
+        if (this.value === 'custom') {
+            customInstructionsDiv.style.display = 'block';
+            customPrompt.focus();
+        } else {
+            customInstructionsDiv.style.display = 'none';
+        }
+    });
+
+    // Quiz
+    quickQuizBtn.addEventListener('click', startQuickQuiz);
+    customQuizBtn.addEventListener('click', startCustomQuiz);
+
+    // Tabs
+    audioTabBtn.addEventListener('click', () => switchTab('audio'));
+    quizTabBtn.addEventListener('click', () => switchTab('quiz'));
+
+    // Modal Quiz
+    startQuizBtn.addEventListener('click', async () => {
+        await startQuiz({
+            num_questions: modalNumQuestions.value,
+            difficulty: modalQuizDifficulty.value,
+            topic: modalQuizTopic.value || null,
+            question_type: modalQuestionType.value
+        });
+    });
+
+    cancelQuizBtn.addEventListener('click', () => {
+        quizSettingsModal.style.display = 'none';
+        toastr.info('Configuration annulée');
+    });
+
+    // Range input pour le nombre de questions
+    if (modalNumQuestions && rangeValue) {
+        modalNumQuestions.addEventListener('input', function() {
+            rangeValue.textContent = `${this.value} question${this.value > 1 ? 's' : ''}`;
+        });
+    }
+
+    // Bouton historique
+    showHistoryBtn.addEventListener('click', openHistoryModal);
+
+    // Filtres et tri historique
+    if (filterType && sortBy) {
+        filterType.addEventListener('change', renderFilteredHistory);
+        sortBy.addEventListener('change', renderFilteredHistory);
+    }
+
+    // Fermer modals en cliquant sur les boutons close
+    closeModalBtns.forEach(btn => {
+        btn.addEventListener('click', function() {
+            const modal = this.closest('.modal-overlay');
+            if (modal) {
+                modal.style.display = 'none';
+                document.body.style.overflow = '';
+            }
+        });
+    });
+
+    // Fermer modal en cliquant à l'extérieur
+    window.addEventListener('click', (event) => {
+        if (event.target.classList.contains('modal-overlay')) {
+            event.target.style.display = 'none';
+            document.body.style.overflow = '';
+        }
+    });
+
+    // Échap pour fermer les modals
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            const modals = document.querySelectorAll('.modal-overlay');
+            modals.forEach(modal => {
+                if (modal.style.display === 'flex') {
+                    modal.style.display = 'none';
+                    document.body.style.overflow = '';
+                }
+            });
+        }
+    });
+
+// ========== VARIABLES GLOBALES ==========
+let mindMap = null;
+let currentMindMapData = null;
+
+// ========== INITIALISATION ==========
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Initialisation de la carte mentale...');
+    
+    const generateBtn = document.getElementById('generateMindmapBtn');
+    if (generateBtn) {
+        generateBtn.addEventListener('click', () => generateInteractiveMindMap(false));
+    }
+    document.getElementById('mindmapRegenerate')?.addEventListener('click', () => generateInteractiveMindMap(true));
+});
+
+// ========== GÉNÉRATION DE LA CARTE MENTALE ==========
+async function generateInteractiveMindMap(force = false) {
+    // Afficher le modal de chargement
+    const loadingModal = document.getElementById('mindmapLoadingModal');
+    loadingModal.style.display = 'flex';
+
+    try {
+        // Récupérer la carte (en cache côté serveur sauf si force=1)
+        const response = await fetch(`/qa/mindmap/${docId}${force ? '?force=1' : ''}`, {
+            headers: { 'Accept': 'application/json' }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.error) {
+            throw new Error(data.error || `Erreur HTTP ${response.status}`);
+        }
+        
+        currentMindMapData = data;
+        
+        // Cacher le modal de chargement
+        loadingModal.style.display = 'none';
+        
+        // Afficher le conteneur et générer la carte
+        const container = document.getElementById('mindmapContainer');
+        container.style.display = 'block';
+        
+        // Créer la carte mentale (repli en liste si le dessin échoue)
+        try {
+            createMindMapVisualization(data);
+        } catch (drawError) {
+            console.error('Dessin de la carte impossible :', drawError);
+            showTextFallback(data);
+        }
+        
+        toastr.success('✅ Carte mentale générée avec succès !');
+        
+    } catch (error) {
+        console.error('❌ Erreur:', error);
+        loadingModal.style.display = 'none';
+        toastr.error('Erreur: ' + error.message);
+    }
+}
+
+// ========== CRÉATION DE LA VISUALISATION (SVG, même mise en page que le PDF) ==========
+// Idée centrale au milieu ; thèmes répartis à droite (haut → bas) puis à gauche (bas → haut),
+// soit une lecture dans le sens des aiguilles d'une montre ; sous-idées alignées en colonnes.
+const MINDMAP_COLORS = ['#4361ee', '#e76f51', '#2a9d8f', '#9b5de5', '#f4a261', '#0096c7', '#d62877'];
+const MM = { ROOT_W: 240, BRANCH_W: 180, LEAF_W: 260, GAP_X: 56, LEAF_GAP: 8, BLOCK_GAP: 26, PAD: 40,
+             FONT: "'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" };  // apostrophes : la police va dans un attribut style="…"
+const MM_FONTS = { root: `700 17px ${MM.FONT}`, central: `400 12.5px ${MM.FONT}`, branch: `700 14px ${MM.FONT}`,
+                   leaf: `600 13px ${MM.FONT}`, point: `400 12px ${MM.FONT}` };
+const MM_LH = { root: 22, central: 17, branch: 18, leaf: 17, point: 16 };
+let mmShowPoints = true;
+
+function escapeHtml(text) {
+    return String(text ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
+function lightenColor(hex, amount = 0.85) {
+    const n = parseInt(hex.slice(1), 16);
+    const mix = v => Math.round(v + (255 - v) * amount);
+    return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
+}
+
+const mmMeasure = document.createElement('canvas').getContext('2d');
+function wrapText(text, font, maxWidth, maxLines) {
+    mmMeasure.font = font;
+    const lines = [];
+    let line = '';
+    for (const word of String(text || '').split(/\s+/).filter(Boolean)) {
+        const test = line ? `${line} ${word}` : word;
+        if (!line || mmMeasure.measureText(test).width <= maxWidth) {
+            line = test;
+        } else {
+            lines.push(line);
+            line = word;
+        }
+    }
+    if (line) lines.push(line);
+    if (lines.length > maxLines) {
+        lines.length = maxLines;
+        lines[maxLines - 1] = lines[maxLines - 1].replace(/\s+\S*$/, '') + ' …';
+    }
+    return lines.length ? lines : [''];
+}
+
+function layoutMindMap(data, showPoints) {
+    const palette = (data.colors && data.colors.length) ? data.colors : MINDMAP_COLORS;
+    const blocks = (data.branches || []).map((b, i) => {
+        const color = palette[i % palette.length];
+        const bLines = wrapText(b.title, MM_FONTS.branch, MM.BRANCH_W - 28, 3);
+        const bH = bLines.length * MM_LH.branch + 22;
+        const leaves = (b.children || []).map((c, j) => {
+            const lines = wrapText(c.title, MM_FONTS.leaf, MM.LEAF_W - 30, 3);
+            const points = [];
+            if (showPoints) (c.points || []).forEach(p => wrapText(p, MM_FONTS.point, MM.LEAF_W - 42, 3)
+                .forEach((t, k) => points.push({ t: k ? t : '• ' + t, indent: k > 0 })));
+            const h = lines.length * MM_LH.leaf + points.length * MM_LH.point + (points.length ? 24 : 18);
+            return { c, j, lines, points, h };
+        });
+        const leavesH = leaves.reduce((s, l) => s + l.h, 0) + MM.LEAF_GAP * Math.max(0, leaves.length - 1);
+        return { b, i, color, bLines, bH, leaves, leavesH, h: Math.max(bH, leavesH) };
+    });
+
+    // Répartition équilibrée en hauteur : droite d'abord, puis gauche
+    const total = blocks.reduce((s, bl) => s + bl.h, 0);
+    const right = [];
+    let acc = 0;
+    for (const bl of blocks) {
+        if (right.length && acc >= total / 2) break;
+        right.push(bl);
+        acc += bl.h;
+    }
+    const left = blocks.slice(right.length).reverse();  // gauche lue de bas en haut
+
+    const titleLines = wrapText(data.title || 'Document', MM_FONTS.root, MM.ROOT_W - 36, 4);
+    const centralLines = data.central ? wrapText(data.central, MM_FONTS.central, MM.ROOT_W - 36, 6) : [];
+    const rootH = titleLines.length * MM_LH.root + centralLines.length * MM_LH.central + (centralLines.length ? 40 : 30);
+
+    const nodes = [], links = [];
+    nodes.push({ type: 'root', x: -MM.ROOT_W / 2, y: -rootH / 2, w: MM.ROOT_W, h: rootH, titleLines, centralLines,
+                 data: { type: 'root', title: data.title, central: data.central, keyTerms: data.key_terms || [] } });
+
+    const place = (side, dir) => {
+        const H = side.reduce((s, bl) => s + bl.h, 0) + MM.BLOCK_GAP * Math.max(0, side.length - 1);
+        let top = -H / 2;
+        side.forEach(bl => {
+            const cy = top + bl.h / 2;
+            const bx = dir === 1 ? MM.ROOT_W / 2 + MM.GAP_X : -(MM.ROOT_W / 2 + MM.GAP_X + MM.BRANCH_W);
+            const inner = dir === 1 ? bx : bx + MM.BRANCH_W;
+            const outer = dir === 1 ? bx + MM.BRANCH_W : bx;
+            links.push({ x1: dir * MM.ROOT_W / 2, y1: 0, x2: inner, y2: cy, color: bl.color, w: 3.5 });
+            nodes.push({ type: 'branch', x: bx, y: cy - bl.bH / 2, w: MM.BRANCH_W, h: bl.bH, lines: bl.bLines,
+                         color: bl.color, data: { type: 'branch', color: bl.color, index: bl.i, ...bl.b } });
+
+            const lx = dir === 1 ? outer + MM.GAP_X : outer - MM.GAP_X - MM.LEAF_W;
+            let ly = cy - bl.leavesH / 2;
+            bl.leaves.forEach(l => {
+                links.push({ x1: outer, y1: cy, x2: dir === 1 ? lx : lx + MM.LEAF_W, y2: ly + l.h / 2, color: bl.color, w: 1.8 });
+                nodes.push({ type: 'idea', x: lx, y: ly, w: MM.LEAF_W, h: l.h, lines: l.lines, points: l.points,
+                             color: bl.color, dir,
+                             data: { type: 'idea', color: bl.color, branchTitle: bl.b.title, number: `${bl.i + 1}.${l.j + 1}`, ...l.c } });
+                ly += l.h + MM.LEAF_GAP;
+            });
+            top += bl.h + MM.BLOCK_GAP;
+        });
+        return H;
+    };
+    const height = Math.max(place(right, 1), place(left, -1), rootH);
+    const width = 2 * (MM.ROOT_W / 2 + MM.GAP_X + MM.BRANCH_W + MM.GAP_X + MM.LEAF_W);
+    return { nodes, links, width, height };
+}
+
+function mindMapSvg(layout) {
+    const text = (lines, x, y, lh, opts) => lines.map((line, k) =>
+        `<text x="${x}" y="${y + k * lh + lh * 0.72}" ${opts}>${escapeHtml(line)}</text>`).join('');
+    let svg = '';
+    layout.links.forEach(l => {
+        const mx = (l.x1 + l.x2) / 2;
+        svg += `<path d="M${l.x1},${l.y1} C${mx},${l.y1} ${mx},${l.y2} ${l.x2},${l.y2}" fill="none" stroke="${l.color}" stroke-width="${l.w}" stroke-linecap="round" opacity="0.85"/>`;
+    });
+    layout.nodes.forEach((n, k) => {
+        svg += `<g class="mm-node mm-${n.type}" data-k="${k}">`;
+        if (n.type === 'root') {
+            svg += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="16" fill="#1e293b"/>`;
+            svg += text(n.titleLines, 0, n.y + 15, MM_LH.root, `text-anchor="middle" fill="#fff" style="font:${MM_FONTS.root}"`);
+            svg += text(n.centralLines, 0, n.y + 25 + n.titleLines.length * MM_LH.root, MM_LH.central,
+                        `text-anchor="middle" fill="#cbd5e1" style="font:${MM_FONTS.central}"`);
+        } else if (n.type === 'branch') {
+            svg += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="12" fill="${n.color}"/>`;
+            svg += text(n.lines, n.x + n.w / 2, n.y + 11, MM_LH.branch, `text-anchor="middle" fill="#fff" style="font:${MM_FONTS.branch}"`);
+        } else {
+            const barX = n.dir === 1 ? n.x : n.x + n.w - 5;
+            svg += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9" fill="${lightenColor(n.color)}"/>`;
+            svg += `<rect x="${barX}" y="${n.y}" width="5" height="${n.h}" fill="${n.color}"/>`;
+            svg += text(n.lines, n.x + 15, n.y + 9, MM_LH.leaf, `fill="#1f2937" style="font:${MM_FONTS.leaf}"`);
+            const py = n.y + 15 + n.lines.length * MM_LH.leaf;
+            n.points.forEach((p, k) => {
+                svg += `<text x="${n.x + (p.indent ? 26 : 17)}" y="${py + k * MM_LH.point + MM_LH.point * 0.72}" fill="#475569" style="font:${MM_FONTS.point}">${escapeHtml(p.t)}</text>`;
+            });
+        }
+        svg += '</g>';
+    });
+    return svg;
+}
+
+function createMindMapVisualization(data) {
+    const container = document.getElementById('jsmind_container');
+    container.innerHTML = `
+        <svg class="mm-svg" width="100%" height="100%"><g class="mm-viewport"></g></svg>
+        <div class="mm-hint"><i class="fas fa-hand-paper"></i> Glisser pour déplacer · molette pour zoomer · clic sur un nœud pour le détail</div>`;
+    const svg = container.querySelector('svg');
+    const viewport = svg.querySelector('.mm-viewport');
+
+    const state = { s: 1, tx: 0, ty: 0, layout: null };
+    const apply = () => viewport.setAttribute('transform', `translate(${state.tx},${state.ty}) scale(${state.s})`);
+    const draw = () => {
+        state.layout = layoutMindMap(data, mmShowPoints);
+        viewport.innerHTML = mindMapSvg(state.layout);
+    };
+    const fit = () => {
+        const w = svg.clientWidth || container.clientWidth, h = svg.clientHeight || container.clientHeight;
+        state.s = Math.min(w / (state.layout.width + 2 * MM.PAD), h / (state.layout.height + 2 * MM.PAD), 1.15);
+        state.tx = w / 2;
+        state.ty = h / 2;
+        apply();
+    };
+    const zoom = (factor, cx, cy) => {
+        const s = Math.min(3, Math.max(0.15, state.s * factor));
+        cx = cx ?? svg.clientWidth / 2;
+        cy = cy ?? svg.clientHeight / 2;
+        state.tx = cx - (cx - state.tx) * (s / state.s);
+        state.ty = cy - (cy - state.ty) * (s / state.s);
+        state.s = s;
+        apply();
+    };
+
+    // Déplacement (souris et tactile) ; un clic sans déplacement ouvre le détail du nœud
+    let drag = null;
+    svg.addEventListener('pointerdown', e => {
+        drag = { x: e.clientX, y: e.clientY, tx: state.tx, ty: state.ty, moved: false };
+        svg.setPointerCapture(e.pointerId);
+    });
+    svg.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+        if (drag.moved) {
+            state.tx = drag.tx + dx;
+            state.ty = drag.ty + dy;
+            apply();
+            svg.classList.add('mm-dragging');
+        }
+    });
+    svg.addEventListener('pointerup', e => {
+        const wasClick = drag && !drag.moved;
+        drag = null;
+        svg.classList.remove('mm-dragging');
+        if (!wasClick) return;
+        const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.mm-node');
+        if (target) showNodeModal({ data: state.layout.nodes[+target.dataset.k].data });
+    });
+    svg.addEventListener('wheel', e => {
+        e.preventDefault();
+        const r = svg.getBoundingClientRect();
+        zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+
+    mindMap = { zoom, fit, redraw: () => { draw(); fit(); } };
+    draw();
+    fit();
+    setupMindMapControls();
+}
+
+// ========== MODAL POUR LES DÉTAILS DU NŒUD ==========
+function nodeDetailsHtml(node) {
+    const d = node.data || {};
+    const color = d.color || '#1e293b';
+    const list = items => items && items.length
+        ? `<ul style="margin:8px 0 0 18px; padding:0;">${items.map(i => `<li style="margin-bottom:4px;">${i}</li>`).join('')}</ul>` : '';
+    let label = '', title = '', body = '', copy = '';
+
+    if (d.type === 'root') {
+        label = 'Idée centrale';
+        title = escapeHtml(d.title || 'Document');
+        body = d.central ? `<p style="margin:0;">${escapeHtml(d.central)}</p>` : '';
+        if (d.keyTerms.length) {
+            body += `<div style="margin-top:14px;">${d.keyTerms.map(t =>
+                `<span style="display:inline-block; margin:0 6px 6px 0; padding:3px 10px; border-radius:999px; background:#eef2ff; color:#3730a3; font-size:0.85rem;">${escapeHtml(t)}</span>`).join('')}</div>`;
+        }
+        copy = [d.title, d.central].filter(Boolean).join('\n');
+    } else if (d.type === 'branch') {
+        label = `Thème ${d.index + 1}` + (d.pages && d.pages.length ? ` · p. ${d.pages.join(', ')}` : '');
+        title = escapeHtml(d.title);
+        body = (d.summary ? `<p style="margin:0 0 6px;">${escapeHtml(d.summary)}</p>` : '')
+             + list((d.children || []).map(c => `<strong>${escapeHtml(c.title)}</strong>${c.detail ? ' — ' + escapeHtml(c.detail) : ''}`));
+        copy = [d.title, d.summary, ...(d.children || []).map(c => `- ${c.title}${c.detail ? ' : ' + c.detail : ''}`)].filter(Boolean).join('\n');
+    } else if (d.type === 'idea') {
+        label = `${d.number} · ${escapeHtml(d.branchTitle)}`;
+        title = escapeHtml(d.title);
+        body = (d.detail ? `<p style="margin:0;">${escapeHtml(d.detail)}</p>` : '') + list((d.points || []).map(escapeHtml));
+        copy = [d.title, d.detail, ...(d.points || []).map(p => `- ${p}`)].filter(Boolean).join('\n');
+    } else {
+        label = escapeHtml(d.parentTitle || 'Point clé');
+        title = 'Point clé';
+        body = `<p style="margin:0;">${escapeHtml(d.text || '')}</p>`;
+        copy = d.text || '';
+    }
+
+    return {
+        copy,
+        html: `
+        <div style="font-size:0.8rem; text-transform:uppercase; letter-spacing:0.05em; color:${color}; font-weight:700;">${label}</div>
+        <h4 style="margin:6px 0 14px; color:#111827;">${title}</h4>
+        <div style="background:#f9fafb; padding:16px 18px; border-radius:8px; border-left:4px solid ${color};
+                    line-height:1.65; font-size:15px; max-height:60vh; overflow-y:auto;">
+            ${body || '<em>Aucun contenu disponible</em>'}
+        </div>
+        <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+            <button id="nodeCopyBtn" style="padding:6px 12px; background:${color}; color:white; border:none; border-radius:4px; cursor:pointer; font-size:0.85rem;">
+                <i class="fas fa-copy"></i> Copier
+            </button>
+        </div>`
+    };
+}
+
+function showNodeModal(node) {
+    if (!node || !mindMap) return;
+    createFallbackModal();  // crée le modal s'il n'existe pas encore
+    const { html, copy } = nodeDetailsHtml(node);
+    document.getElementById('nodeModalBody').innerHTML = html;
+    document.getElementById('nodeCopyBtn').addEventListener('click', () => copyToClipboard(copy));
+    document.getElementById('nodeModal').style.display = 'flex';
+}
+// ========== CONTRÔLES DE LA CARTE ==========
+function setupMindMapControls() {
+    const zoomInBtn = document.getElementById('mindmapZoomIn');
+    // Les boutons survivent aux régénérations : on ne branche les écouteurs qu'une fois
+    if (!zoomInBtn || zoomInBtn.dataset.bound) return;
+    zoomInBtn.dataset.bound = '1';
+    zoomInBtn.addEventListener('click', () => mindMap?.zoom(1.2));
+    document.getElementById('mindmapZoomOut')?.addEventListener('click', () => mindMap?.zoom(1 / 1.2));
+    document.getElementById('mindmapCenter')?.addEventListener('click', () => mindMap?.fit());
+    document.getElementById('mindmapPoints')?.addEventListener('click', e => {
+        mmShowPoints = !mmShowPoints;
+        e.currentTarget.classList.toggle('active', mmShowPoints);
+        mindMap?.redraw();
+    });
+    document.getElementById('mindmapExport')?.addEventListener('click', exportMindMap);
+    window.addEventListener('resize', () => mindMap?.fit());
+}
+
+// ========== FONCTIONS UTILITAIRES ==========
+function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(() => {
+        toastr.success('Texte copié dans le presse-papier');
+    }).catch(err => {
+        console.error('Erreur de copie:', err);
+        toastr.error('Erreur lors de la copie');
+    });
+}
+
+function exportMindMap() {
+    if (!currentMindMapData || !mindMap) {
+        toastr.warning('Aucune carte mentale à exporter');
+        return;
+    }
+
+    const btn = document.getElementById('mindmapExport');
+
+    // Supprimer ancien menu
+    const oldMenu = document.getElementById('mindmapExportMenu');
+    if (oldMenu) {
+        oldMenu.remove();
+        return;
+    }
+
+    // Position du bouton
+    const rect = btn.getBoundingClientRect();
+
+    // Menu
+    const menu = document.createElement('div');
+    menu.id = 'mindmapExportMenu';
+    menu.style.cssText = `
+        position: fixed;
+        top: ${rect.bottom + 6}px;
+        left: ${rect.left}px;
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        z-index: 99999;
+        min-width: 160px;
+        font-size: 14px;
+    `;
+
+    menu.innerHTML = `
+        <div class="export-item" data-type="json"
+             style="padding:10px 14px; cursor:pointer;">
+            📄 Export JSON
+        </div>
+        <div class="export-item" data-type="pdf"
+             style="padding:10px 14px; cursor:pointer;">
+            🖨️ Export PDF
+        </div>
+    `;
+
+    document.body.appendChild(menu);
+
+    // Hover
+    menu.querySelectorAll('.export-item').forEach(item => {
+        item.addEventListener('mouseenter', () => {
+            item.style.background = '#f3f4f6';
+        });
+        item.addEventListener('mouseleave', () => {
+            item.style.background = 'transparent';
+        });
+
+        item.addEventListener('click', async () => {
+            const type = item.dataset.type;
+            menu.remove();
+
+            if (type === 'json') exportMindMapJSON();
+            if (type === 'pdf') await exportMindMapPDF();
+        });
+    });
+
+    // Fermer au clic extérieur
+    setTimeout(() => {
+        document.addEventListener('click', function close(e) {
+            if (!menu.contains(e.target) && e.target !== btn) {
+                menu.remove();
+                document.removeEventListener('click', close);
+            }
+        });
+    }, 0);
+}
+function exportMindMapJSON() {
+    const dataStr = JSON.stringify(currentMindMapData, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `carte_mentale_${Date.now()}.json`;
+    link.click();
+
+    URL.revokeObjectURL(url);
+    toastr.success('Carte mentale exportée en JSON');
+}
+// PDF vectoriel généré par le serveur : schéma de la carte (paysage) + plan détaillé
+async function exportMindMapPDF() {
+    const btn = document.getElementById('mindmapExport');
+    const original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> PDF…';
+    try {
+        const response = await fetch(`/qa/mindmap/${docId}/pdf`);
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.error || `Erreur HTTP ${response.status}`);
+        }
+        const blob = await response.blob();
+        const disposition = response.headers.get('Content-Disposition') || '';
+        const match = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = match ? decodeURIComponent(match[1]) : `carte_mentale_${docId}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        toastr.success('Carte mentale exportée en PDF');
+    } catch (error) {
+        toastr.error('Export PDF impossible : ' + error.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = original;
+    }
+}
+
+// ========== FALLBACK TEXTUEL ==========
+function showTextFallback(data) {
+    const container = document.getElementById('jsmind_container');
+    if (!container) return;
+    const palette = (data.colors && data.colors.length) ? data.colors : MINDMAP_COLORS;
+
+    let html = `<div style="padding:20px; overflow:auto; height:100%;">
+        <h4 style="margin-bottom:6px;">${escapeHtml(data.title || 'Document')}</h4>
+        <p style="color:#64748b; margin-bottom:20px;">${escapeHtml(data.central || '')}</p>`;
+    (data.branches || []).forEach((b, i) => {
+        const color = palette[i % palette.length];
+        html += `<div style="margin-bottom:20px;">
+            <h5 style="color:white; background:${color}; padding:8px 12px; border-radius:6px; margin-bottom:8px;">
+                ${i + 1}. ${escapeHtml(b.title)}</h5>
+            ${b.summary ? `<p style="color:#64748b; margin:0 0 8px;">${escapeHtml(b.summary)}</p>` : ''}`;
+        (b.children || []).forEach((c, j) => {
+            html += `<div style="margin:0 0 8px 12px; padding:8px 12px; background:${lightenColor(color)};
+                                 border-left:4px solid ${color}; border-radius:4px;">
+                <strong>${i + 1}.${j + 1} ${escapeHtml(c.title)}</strong>
+                ${c.detail ? `<div>${escapeHtml(c.detail)}</div>` : ''}
+                ${(c.points || []).length ? `<ul style="margin:4px 0 0 18px;">${c.points.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>` : ''}
+            </div>`;
+        });
+        html += '</div>';
+    });
+    container.innerHTML = html + '</div>';
+}
+// Fonction pour afficher un modal simple en fallback
+function showFallbackModal(content, section) {
+    const modal = document.createElement('div');
+    modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.7);
+        z-index: 2000;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    `;
+    
+    modal.innerHTML = `
+        <div style="background: white; padding: 30px; border-radius: 12px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; position: relative;">
+            <button onclick="this.parentElement.parentElement.remove()" 
+                    style="position: absolute; top: 15px; right: 15px; background: none; border: none; font-size: 24px; color: #666; cursor: pointer; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">
+                &times;
+            </button>
+            <h3 style="color: #667eea; margin-bottom: 20px;">
+                <i class="fas fa-info-circle"></i> Détails du Concept
+            </h3>
+            <div style="margin-bottom: 15px; color: #6b7280;">
+                <i class="fas fa-folder"></i> Section: ${section}
+            </div>
+            <div style="background: #f8f9ff; padding: 20px; border-radius: 8px; border-left: 4px solid #667eea; line-height: 1.6; margin-bottom: 20px;">
+                ${content}
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button onclick="navigator.clipboard.writeText('${content.replace(/'/g, "\\'")}').then(() => toastr.success('Texte copié!'))"
+                        style="padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer;">
+                    <i class="fas fa-copy"></i> Copier
+                </button>
+                <button onclick="this.parentElement.parentElement.parentElement.remove()"
+                        style="padding: 10px 20px; background: #f3f4f6; color: #374151; border: none; border-radius: 6px; cursor: pointer;">
+                    <i class="fas fa-times"></i> Fermer
+                </button>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(modal);
+    
+    // Fermer en cliquant à l'extérieur
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            modal.remove();
+        }
+    });
+}
+
+// Fonction pour créer un modal fallback
+function createFallbackModal(content, section, segmentId) {
+    let modal = document.getElementById('nodeModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'nodeModal';
+        modal.className = 'modal-overlay';
+        modal.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        `;
+        
+        modal.innerHTML = `
+            <div class="modal-content" style="background: white; padding: 30px; border-radius: 12px; max-width: 700px; width: 90%; max-height: 80vh; overflow-y: auto; position: relative;"
+                 onclick="event.stopPropagation()">
+                <button onclick="document.getElementById('nodeModal').style.display='none'" 
+                        style="position: absolute; top: 15px; right: 15px; background: none; border: none; font-size: 24px; color: #666; cursor: pointer; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">
+                    ✖
+                </button>
+                <div id="nodeModalBody"></div>
+            </div>
+        `;
+        
+        // Fermer en cliquant à l'extérieur
+        modal.addEventListener('click', function(e) {
+            if (e.target === this) {
+                this.style.display = 'none';
+            }
+        });
+        
+        document.body.appendChild(modal);
+    }
+    
+    // Afficher le modal
+    modal.style.display = 'flex';
+}
+
+// Ajouter l'animation CSS pour le modal
+if (!document.querySelector('#mindmapModalStyle')) {
+    const style = document.createElement('style');
+    style.id = 'mindmapModalStyle';
+    style.textContent = `
+        @keyframes modalAppear {
+            from { 
+                transform: translateY(-20px) scale(0.95); 
+                opacity: 0; 
+            }
+            to { 
+                transform: translateY(0) scale(1); 
+                opacity: 1; 
+            }
+        }
+        
+        .modal-content {
+            animation: modalAppear 0.3s ease-out;
+        }
+        
+        .jsmind-node.selected {
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.4) !important;
+            z-index: 100 !important;
+        }
+
+        /* Carte mentale (SVG) */
+        #jsmind_container { position: relative; overflow: hidden; background: #f8fafc; }
+        #jsmind_container .mm-svg { display: block; cursor: grab; touch-action: none; user-select: none; }
+        #jsmind_container .mm-svg.mm-dragging { cursor: grabbing; }
+        #jsmind_container .mm-node { cursor: pointer; transition: filter 0.15s; }
+        #jsmind_container .mm-node:hover { filter: brightness(0.93) drop-shadow(0 2px 4px rgba(15, 23, 42, 0.2)); }
+        #jsmind_container .mm-hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: #64748b;
+                                     background: rgba(255, 255, 255, 0.85); padding: 3px 8px; border-radius: 6px; pointer-events: none; }
+        .mindmap-btn.active { background: rgba(255, 255, 255, 0.4); }
+    `;
+    document.head.appendChild(style);
+}
+</script>
+
+
+{% endblock %}

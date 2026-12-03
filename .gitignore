@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- StudyPilot ----
+# Documents déposés par les étudiants (données personnelles)
+uploads/
+# Fichiers audio et vidéo générés à l'exécution
+app/static/audio/
+app/static/videos/
+# Bases SQLite locales (tests, démonstration)
+*.db
+# Réglages locaux de l'éditeur
+.vscode/

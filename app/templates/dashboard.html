@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}Tableau de bord — StudyPilot{% endblock %}
+
+{% block content %}
+<div class="sp-page">
+    <div class="sp-page-head">
+        <div>
+            <h1>Tableau de bord d'apprentissage</h1>
+            <p>Votre progression, calculée à partir de vos quiz enregistrés.</p>
+        </div>
+        <div class="sp-actions">
+            <a class="sp-btn sp-btn-ghost" href="{{ url_for('qa.documents') }}"><i class="fas fa-folder"></i> Mes documents</a>
+        </div>
+    </div>
+
+    <div id="dashLoading" class="sp-loading"><span class="sp-spinner"></span> Chargement de vos statistiques…</div>
+    <div id="dashError" class="sp-alert sp-alert-error" style="display:none;"></div>
+
+    <div id="dashEmpty" class="sp-card sp-empty" style="display:none;">
+        <i class="fas fa-chart-line"></i>
+        <h3>Aucun quiz pour l'instant</h3>
+        {% if has_documents %}
+        <p>Passez un premier quiz sur l'un de vos documents : vos scores, vos thèmes forts et faibles et des recommandations apparaîtront ici.</p>
+        <a class="sp-btn" style="margin-top:1rem;" href="{{ url_for('qa.documents') }}"><i class="fas fa-play"></i> Choisir un document</a>
+        {% else %}
+        <p>Commencez par téléverser un cours, un TD ou un TP, puis passez un quiz.</p>
+        <a class="sp-btn" style="margin-top:1rem;" href="{{ url_for('qa.upload') }}"><i class="fas fa-upload"></i> Téléverser un PDF</a>
+        {% endif %}
+    </div>
+
+    <div id="dashContent" style="display:none;">
+        <div class="sp-stats">
+            <div class="sp-stat"><div class="label">Quiz réalisés</div><div class="value" id="statCount">–</div><div class="hint" id="statCountHint"></div></div>
+            <div class="sp-stat"><div class="label">Moyenne</div><div class="value" id="statAvg">–</div><div class="hint">hors reprises d'erreurs</div></div>
+            <div class="sp-stat"><div class="label">Meilleur score</div><div class="value" id="statBest">–</div><div class="hint">hors reprises d'erreurs</div></div>
+        </div>
+
+        <div class="sp-card">
+            <h2><i class="fas fa-chart-line" style="color:var(--primary)"></i> Évolution des scores (%)</h2>
+            <div class="sp-chart-box"><canvas id="scoreChart" aria-label="Évolution des scores en pourcentage" role="img"></canvas></div>
+            <p class="sp-small sp-muted" id="chartNote" style="margin-top:.5rem;"></p>
+        </div>
+
+        <div class="sp-grid-2">
+            <div class="sp-card">
+                <h2><i class="fas fa-lightbulb" style="color:#b45309"></i> Recommandations</h2>
+                <div id="recs"></div>
+            </div>
+            <div class="sp-card">
+                <h2><i class="fas fa-tags" style="color:var(--primary)"></i> Thèmes</h2>
+                <p class="sp-small sp-muted" id="themeRule" style="margin-bottom:.4rem;"></p>
+                <div id="themes"></div>
+            </div>
+        </div>
+
+        <div class="sp-card">
+            <h2><i class="fas fa-history" style="color:var(--primary)"></i> Historique des tentatives</h2>
+            <div class="sp-table-wrap">
+                <table class="sp-table">
+                    <thead><tr><th>Date</th><th>Quiz</th><th>Document</th><th>Type</th><th style="text-align:right">Score</th><th></th></tr></thead>
+                    <tbody id="attemptRows"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+    const HTML_ESCAPES = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => HTML_ESCAPES[c]);
+    const fmtDate = iso => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const STATUS = {
+        weak: { label: 'Faible', cls: 'sp-badge-ko', icon: 'fa-arrow-down' },
+        strong: { label: 'Fort', cls: 'sp-badge-ok', icon: 'fa-arrow-up' },
+        average: { label: 'Moyen', cls: 'sp-badge-neutral', icon: 'fa-minus' },
+        insufficient: { label: 'Pas assez de réponses', cls: 'sp-badge-neutral', icon: 'fa-hourglass-half' },
+    };
+
+    async function postJson(url, body) {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || `Erreur ${r.status}`);
+        return data;
+    }
+
+    function renderSummary(s) {
+        document.getElementById('statCount').textContent = s.quiz_count;
+        const retries = s.attempt_count - s.quiz_count;
+        document.getElementById('statCountHint').textContent = retries > 0 ? `+ ${retries} reprise${retries > 1 ? 's' : ''} d'erreurs` : '';
+        document.getElementById('statAvg').textContent = s.average === null ? '–' : `${s.average} %`;
+        document.getElementById('statBest').textContent = s.best === null ? '–' : `${s.best} %`;
+    }
+
+    function renderChart(timeline) {
+        const note = document.getElementById('chartNote');
+        if (typeof Chart === 'undefined') {
+            note.textContent = "Graphique indisponible (bibliothèque non chargée). L'historique ci-dessous contient les mêmes données.";
+            return;
+        }
+        if (timeline.length === 0) {
+            note.textContent = "Seules des reprises d'erreurs ont été passées : le graphique affichera vos quiz complets.";
+        } else if (timeline.length === 1) {
+            note.textContent = 'Un seul quiz pour l\'instant : passez-en d\'autres pour voir votre évolution.';
+        }
+        const ink = '#64748b', grid = '#eef2f7', line = '#4361ee';
+        new Chart(document.getElementById('scoreChart'), {
+            type: 'line',
+            data: {
+                labels: timeline.map(p => fmtDate(p.date)),
+                datasets: [{
+                    data: timeline.map(p => p.percentage),
+                    borderColor: line, backgroundColor: line, borderWidth: 2, tension: 0.25,
+                    pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#fff', pointBorderWidth: 2,
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#1e293b', padding: 10, displayColors: false,
+                        callbacks: {
+                            title: items => timeline[items[0].dataIndex].label,
+                            label: item => `${item.parsed.y} % — ${item.label}`,
+                        }
+                    }
+                },
+                scales: {
+                    y: { min: 0, max: 100, ticks: { color: ink, stepSize: 25, callback: v => `${v} %` }, grid: { color: grid }, border: { display: false } },
+                    x: { ticks: { color: ink, maxRotation: 0, autoSkip: true, maxTicksLimit: 6 }, grid: { display: false } }
+                },
+                onClick: (evt, els) => { if (els.length) window.location.href = `/qa/attempts/${timeline[els[0].index].attempt_id}`; }
+            }
+        });
+    }
+
+    function renderThemes(themes, t) {
+        document.getElementById('themeRule').textContent =
+            `Faible < ${t.weak_below} % · Fort ≥ ${t.strong_from} % · classé à partir de ${t.min_answers} réponses.`;
+        const box = document.getElementById('themes');
+        if (!themes.length) { box.innerHTML = '<p class="sp-muted">Aucun thème pour l\'instant.</p>'; return; }
+        box.innerHTML = themes.map(th => {
+            const s = STATUS[th.status];
+            return `<div class="sp-theme">
+                <span class="name" title="${esc(th.name)}">${esc(th.name)}</span>
+                <span class="meta"><span class="sp-badge ${s.cls}"><i class="fas ${s.icon}"></i> ${s.label}</span>
+                    ${th.correct}/${th.total} · ${th.rate} %</span>
+                <div class="sp-bar ${th.status}" aria-hidden="true"><span style="width:${Math.max(th.rate, 2)}%"></span></div>
+            </div>`;
+        }).join('');
+    }
+
+    function renderRecs(recs) {
+        const box = document.getElementById('recs');
+        if (!recs.length) { box.innerHTML = '<p class="sp-muted">Rien à signaler : continuez à passer des quiz réguliers.</p>'; return; }
+        box.innerHTML = recs.map((r, i) => `<div class="sp-rec">
+            <div><strong>${esc(r.title)}</strong><span class="sp-small sp-muted">${esc(r.text)}</span></div>
+            ${r.action ? `<button class="sp-btn sp-btn-sm" data-rec="${i}">${esc(r.action.label)}</button>` : ''}
+        </div>`).join('');
+        box.querySelectorAll('[data-rec]').forEach(btn => btn.addEventListener('click', async () => {
+            const a = recs[+btn.dataset.rec].action;
+            const original = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="sp-spinner"></span>';
+            try {
+                const data = await postJson(`/qa/attempts/${a.attempt_id}/${a.type}`, a.themes ? { themes: a.themes } : {});
+                window.location.href = data.redirect;
+            } catch (e) {
+                toastr.error(e.message);
+                btn.disabled = false;
+                btn.innerHTML = original;
+            }
+        }));
+    }
+
+    function renderAttempts(attempts) {
+        document.getElementById('attemptRows').innerHTML = attempts.map(a => `<tr>
+            <td style="white-space:nowrap">${fmtDate(a.date)}</td>
+            <td>${esc(a.quiz_title)}</td>
+            <td><span class="sp-badge sp-type-${esc(a.doc_type)}">${esc(a.doc_type.toUpperCase())}</span> ${esc(a.document)}</td>
+            <td>${esc(a.kind_label)}</td>
+            <td class="num"><strong>${a.score}/${a.total}</strong> · ${a.percentage} %</td>
+            <td><a class="sp-btn sp-btn-ghost sp-btn-sm" href="/qa/attempts/${a.id}">Correction</a></td>
+        </tr>`).join('');
+    }
+
+    async function loadDashboard() {
+        try {
+            const r = await fetch('/qa/dashboard/stats', { headers: { 'Accept': 'application/json' } });
+            if (!r.ok) throw new Error(r.status === 401 ? 'Session expirée : reconnectez-vous.' : `Erreur ${r.status}`);
+            const data = await r.json();
+            document.getElementById('dashLoading').style.display = 'none';
+            if (data.summary.attempt_count === 0) {
+                document.getElementById('dashEmpty').style.display = 'block';
+                return;
+            }
+            document.getElementById('dashContent').style.display = 'block';
+            renderSummary(data.summary);
+            renderChart(data.timeline);
+            renderRecs(data.recommendations);
+            renderThemes(data.themes, data.thresholds);
+            renderAttempts(data.attempts);
+        } catch (e) {
+            document.getElementById('dashLoading').style.display = 'none';
+            const err = document.getElementById('dashError');
+            err.style.display = 'block';
+            err.innerHTML = `Impossible de charger le tableau de bord : ${esc(e.message)}
+                <button class="sp-btn sp-btn-sm" style="margin-left:.5rem" onclick="location.reload()">Réessayer</button>`;
+        }
+    }
+    document.addEventListener('DOMContentLoaded', loadDashboard);
+</script>
+{% endblock %}

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}StudyPilot{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/studypilot.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="nav-brand">
+            <i class="fas fa-paper-plane"></i>
+            <span>StudyPilot</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('qa.upload') }}" class="nav-link {% if request.endpoint == 'qa.upload' %}active{% endif %}">
+                <i class="fas fa-upload"></i> Upload
+            </a>
+            <a href="{{ url_for('qa.documents') }}" class="nav-link {% if request.endpoint == 'qa.documents' %}active{% endif %}">
+                <i class="fas fa-folder"></i> Documents
+            </a>
+            {% if session.get('etudiant_id') %}
+            <a href="{{ url_for('qa.dashboard') }}" class="nav-link {% if request.endpoint == 'qa.dashboard' %}active{% endif %}">
+                <i class="fas fa-chart-line"></i> Tableau de bord
+            </a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <!-- Contenu principal -->
+    <main class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+            <div class="sp-flash sp-flash-{{ category }}" role="status">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Zone de notifications -->
+    <div id="notification-area" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script>
+        // Configuration des toasts
+        toastr.options = {
+            "closeButton": true,
+            "progressBar": true,
+            "positionClass": "toast-top-right",
+            "timeOut": "4000",
+            "showMethod": "slideDown"
+        };
+        
+        // Fonction pour afficher les notifications
+        function showNotification(type, message) {
+            const notificationArea = document.getElementById('notification-area');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `
+                <div class="toast-content">
+                    <div class="toast-icon">
+                        <i class="fas fa-${type === 'success' ? 'check-circle' : 
+                                          type === 'error' ? 'exclamation-circle' : 
+                                          type === 'warning' ? 'exclamation-triangle' : 'info-circle'}"></i>
+                    </div>
+                    <div class="toast-message">${message}</div>
+                    <button class="toast-close">&times;</button>
+                </div>
+            `;
+            
+            notificationArea.appendChild(toast);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.remove();
+                }
+            }, 5000);
+            
+            // Close button
+            toast.querySelector('.toast-close').addEventListener('click', () => {
+                toast.remove();
+            });
+        }
+        
+        // Exposer la fonction globalement
+        window.showNotification = showNotification;
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,21 @@
+flask>=3.0.0
+flask_sqlalchemy
+PyMuPDF>=1.24
+# pypdf : lecture de secours, 100 % Python (PyMuPDF peut être bloqué par Smart App Control sous Windows)
+pypdf>=4.0
+rapidocr>=3.0
+onnxruntime
+groq
+python-dotenv
+requests
+gtts
+pydub
+pymysql
+python-docx==1.1.0
+Pillow>=10.1.0
+pytesseract==0.3.10
+spacy==3.7.2
+textstat==0.7.3
+scikit-learn==1.3.2
+pdfplumber
+reportlab

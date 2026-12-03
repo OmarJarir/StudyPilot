@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+
+{% block title %}Correction — StudyPilot{% endblock %}
+
+{% block content %}
+{% set pct = attempt.percentage %}
+{% set n_correct = items|selectattr('status', 'equalto', 'correct')|list|length %}
+{% set n_wrong = items|selectattr('status', 'equalto', 'incorrect')|list|length %}
+{% set n_skip = items|selectattr('status', 'equalto', 'unanswered')|list|length %}
+<div class="sp-page">
+    <div class="sp-page-head">
+        <div>
+            <h1>Correction — {{ quiz.title }}</h1>
+            <p>
+                <span class="sp-badge sp-type-{{ document.doc_type or 'cours' }}">{{ document.type_label }}</span>
+                {{ document.filename }} · {{ attempt.submitted_at.strftime('%d/%m/%Y %H:%M') }}
+                {% if attempt.kind == 'retry' %}· <span class="sp-badge sp-badge-skip">Reprise des erreurs</span>
+                {% elif attempt.kind == 'revision' %}· <span class="sp-badge sp-badge-neutral">Révision</span>{% endif %}
+            </p>
+        </div>
+        <div class="sp-actions">
+            <a class="sp-btn sp-btn-ghost" href="{{ url_for('qa.chat', doc_id=document.id) }}"><i class="fas fa-arrow-left"></i> Document</a>
+            <a class="sp-btn sp-btn-ghost" href="{{ url_for('qa.dashboard') }}"><i class="fas fa-chart-line"></i> Tableau de bord</a>
+        </div>
+    </div>
+
+    <!-- Parcours progressif : correction → explication → nouvelle tentative → nouvelles questions -->
+    <ol class="sp-stepper" aria-label="Parcours de révision">
+        <li class="done"><span class="n">1</span> Correction</li>
+        <li id="stepExplain" class="{{ 'done' if errors == 0 or pending_explanations == 0 else 'current' }}"><span class="n">2</span> Explications</li>
+        <li class="{{ 'done' if errors == 0 else ('current' if pending_explanations == 0 else '') }}" id="stepRetry"><span class="n">3</span> Refaire mes erreurs</li>
+        <li class="{{ 'current' if errors == 0 else '' }}"><span class="n">4</span> Nouvelles questions</li>
+    </ol>
+
+    <div class="sp-card">
+        <div class="sp-score">
+            <div class="sp-score-value">{{ attempt.score }}<small>/{{ attempt.total }}</small></div>
+            <div>
+                <div style="font-size:1.4rem; font-weight:700;">{{ pct }} %</div>
+                <p class="sp-muted">
+                    {% if pct == 100 %}Score parfait, bravo !
+                    {% elif pct >= 70 %}Très bon travail. Revoyez les quelques erreurs ci-dessous.
+                    {% elif pct >= 50 %}C'est un bon début : les explications vont vous aider à progresser.
+                    {% else %}Prenez le temps de lire les explications, puis refaites vos erreurs.{% endif %}
+                </p>
+            </div>
+            <div class="sp-score-split" style="margin-left:auto;">
+                <span class="sp-badge sp-badge-ok"><i class="fas fa-check"></i> {{ n_correct }} correcte{{ 's' if n_correct > 1 }}</span>
+                <span class="sp-badge sp-badge-ko"><i class="fas fa-times"></i> {{ n_wrong }} incorrecte{{ 's' if n_wrong > 1 }}</span>
+                <span class="sp-badge sp-badge-skip"><i class="fas fa-minus"></i> {{ n_skip }} non répondue{{ 's' if n_skip > 1 }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="sp-card">
+        <h2><i class="fas fa-route" style="color:var(--primary)"></i> Et maintenant ?</h2>
+        {% if errors > 0 %}
+        <p class="sp-muted" style="margin-bottom:.8rem;">
+            {% if weak_themes %}Thèmes à retravailler : <strong>{{ weak_themes|join(', ') }}</strong>.{% endif %}
+        </p>
+        <div class="sp-actions">
+            <button class="sp-btn" id="retryBtn"><i class="fas fa-redo"></i> Refaire mes {{ errors }} erreur{{ 's' if errors > 1 }}</button>
+            <button class="sp-btn sp-btn-ghost" id="reviewBtn"><i class="fas fa-magic"></i> Nouvelles questions sur ces thèmes</button>
+        </div>
+        {% else %}
+        <p class="sp-muted" style="margin-bottom:.8rem;">Aucune erreur à reprendre. Pour aller plus loin, essayez un quiz plus difficile.</p>
+        <div class="sp-actions">
+            <a class="sp-btn" href="{{ url_for('qa.quiz_page', doc_id=document.id) }}"><i class="fas fa-plus"></i> Nouveau quiz</a>
+        </div>
+        {% endif %}
+        {% if attempt.parent_attempt_id %}
+        <p class="sp-small sp-muted" style="margin-top:.8rem;">
+            <a href="{{ url_for('qa.attempt_detail', attempt_id=attempt.parent_attempt_id) }}">Voir la tentative d'origine</a>
+        </p>
+        {% endif %}
+    </div>
+
+    {% if errors > 0 %}
+    <div id="explainStatus" class="sp-alert" style="margin-bottom:1rem; {{ 'display:none;' if pending_explanations == 0 }}">
+        <span class="sp-loading" style="padding:0;"><span class="sp-spinner"></span> Génération des explications de vos erreurs…</span>
+    </div>
+    {% endif %}
+
+    <h2 style="font-size:1.15rem; margin:1.5rem 0 .8rem;">Détail des réponses</h2>
+    {% for item in items %}
+    <article class="sp-question {{ item.status }}" id="q{{ item.question_id }}">
+        <div class="sp-question-head">
+            <h3>{{ item.position }}. {{ item.text }}</h3>
+            {% if item.status == 'correct' %}<span class="sp-badge sp-badge-ok"><i class="fas fa-check"></i> Correct</span>
+            {% elif item.status == 'incorrect' %}<span class="sp-badge sp-badge-ko"><i class="fas fa-times"></i> Incorrect</span>
+            {% else %}<span class="sp-badge sp-badge-skip"><i class="fas fa-minus"></i> Non répondu</span>{% endif %}
+        </div>
+        <div class="sp-small sp-muted">Thème : {{ item.theme }}</div>
+        <ul class="sp-options">
+            {% for letter, text in item.options.items() %}
+            <li class="{{ 'is-right' if letter == item.correct_answer else ('is-wrong' if letter == item.chosen else '') }}">
+                <span class="l">{{ letter }}</span><span>{{ text }}</span>
+                {% if letter == item.correct_answer and letter == item.chosen %}<span class="tag" style="color:var(--sp-ok)">Votre réponse ✓</span>
+                {% elif letter == item.correct_answer %}<span class="tag" style="color:var(--sp-ok)">Bonne réponse</span>
+                {% elif letter == item.chosen %}<span class="tag" style="color:var(--sp-ko)">Votre réponse</span>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+
+        {% if item.status != 'correct' %}
+        <div class="sp-explain" data-explain="{{ item.question_id }}">
+            {% if item.explanation %}
+                {% if item.explanation.why_wrong %}<p><strong>Pourquoi votre réponse est fausse :</strong> {{ item.explanation.why_wrong }}</p>{% endif %}
+                <p><strong>Pourquoi la bonne réponse est juste :</strong> {{ item.explanation.why_right }}</p>
+            {% else %}
+                <span class="sp-muted sp-small">Explication en attente…</span>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if item.source_excerpt %}
+        <div class="sp-source">
+            <i class="fas fa-book"></i>
+            {% if item.source_page %}<a href="{{ url_for('qa.serve_pdf', doc_id=document.id) }}#page={{ item.source_page }}" target="_blank" rel="noopener">Page {{ item.source_page }}</a> —{% else %}Extrait du cours —{% endif %}
+            « {{ item.source_excerpt }} »
+        </div>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const attemptId = {{ attempt.id }};
+    const pendingExplanations = {{ pending_explanations }};
+    const HTML_ESCAPES = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => HTML_ESCAPES[c]);
+
+    async function postJson(url, body) {
+        const response = await fetch(url, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {})
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            const err = new Error(data.error || `Erreur ${response.status}`);
+            err.data = data;
+            throw err;
+        }
+        return data;
+    }
+
+    function renderExplanations(explanations) {
+        Object.entries(explanations || {}).forEach(([qid, exp]) => {
+            const box = document.querySelector(`[data-explain="${qid}"]`);
+            if (!box || !exp) return;
+            box.innerHTML = (exp.why_wrong ? `<p><strong>Pourquoi votre réponse est fausse :</strong> ${esc(exp.why_wrong)}</p>` : '')
+                + `<p><strong>Pourquoi la bonne réponse est juste :</strong> ${esc(exp.why_right)}</p>`;
+        });
+    }
+
+    async function loadExplanations() {
+        const status = document.getElementById('explainStatus');
+        if (!status) return;
+        status.className = 'sp-alert';
+        status.style.display = 'block';
+        status.innerHTML = '<span class="sp-loading" style="padding:0;"><span class="sp-spinner"></span> Génération des explications de vos erreurs…</span>';
+        try {
+            const data = await postJson(`/qa/attempts/${attemptId}/explain`);
+            renderExplanations(data.explanations);
+            status.style.display = 'none';
+            document.getElementById('stepExplain').className = 'done';
+            document.getElementById('stepRetry').className = 'current';
+        } catch (error) {
+            if (error.data) renderExplanations(error.data.explanations);
+            // La correction reste affichée : seule l'explication manque
+            status.className = 'sp-alert sp-alert-error';
+            status.innerHTML = `${esc(error.message)} La correction reste disponible ci-dessous.
+                <button class="sp-btn sp-btn-sm" style="margin-left:.5rem;" id="retryExplain"><i class="fas fa-sync"></i> Réessayer</button>`;
+            document.getElementById('retryExplain').addEventListener('click', loadExplanations);
+        }
+    }
+
+    async function runAction(button, url, body, busyLabel) {
+        const original = button.innerHTML;
+        button.disabled = true;
+        button.innerHTML = `<span class="sp-spinner"></span> ${busyLabel}`;
+        try {
+            const data = await postJson(url, body);
+            window.location.href = data.redirect;
+        } catch (error) {
+            toastr.error(error.message);
+            button.disabled = false;
+            button.innerHTML = original;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (pendingExplanations > 0) loadExplanations();
+        const retryBtn = document.getElementById('retryBtn');
+        if (retryBtn) retryBtn.addEventListener('click', () => runAction(retryBtn, `/qa/attempts/${attemptId}/retry`, {}, 'Préparation…'));
+        const reviewBtn = document.getElementById('reviewBtn');
+        if (reviewBtn) reviewBtn.addEventListener('click', () => runAction(reviewBtn, `/qa/attempts/${attemptId}/review`, {}, 'Génération des questions…'));
+    });
+</script>
+{% endblock %}

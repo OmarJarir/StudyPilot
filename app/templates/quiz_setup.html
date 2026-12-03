@@ -1,0 +1,214 @@
+<!-- app/templates/quiz_setup.html -->
+{% extends "base.html" %}
+
+{% block title %}Configurer le Quiz{% endblock %}
+
+{% block content %}
+<div class="quiz-setup-container">
+    <div class="setup-header">
+        <h1><i class="fas fa-cogs"></i> Configurer le Quiz</h1>
+        <p>Créez un quiz personnalisé à partir de votre document</p>
+    </div>
+    
+    <div class="setup-form">
+        <div class="form-section">
+            <h3><i class="fas fa-sliders-h"></i> Paramètres du Quiz</h3>
+            
+            <div class="form-group">
+                <label for="numQuestions">Nombre de questions :</label>
+                <input type="range" id="numQuestions" min="3" max="15" value="5" class="slider">
+                <div class="slider-value">
+                    <span id="numQuestionsValue">5</span> questions
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="difficulty">Difficulté :</label>
+                <select id="difficulty" class="form-control">
+                    <option value="easy">Facile</option>
+                    <option value="medium" selected>Moyen</option>
+                    <option value="hard">Difficile</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="topic">Thème spécifique (optionnel) :</label>
+                <input type="text" id="topic" class="form-control" 
+                       placeholder="Ex: Programmation, Mathématiques, Physique...">
+                <small class="form-text">Laissez vide pour un quiz général</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="questionType">Type de questions :</label>
+                <select id="questionType" class="form-control">
+                    <option value="multiple_choice" selected>Choix multiples</option>
+                    <option value="true_false">Vrai/Faux</option>
+                    <option value="mixed">Mixte</option>
+                </select>
+            </div>
+        </div>
+
+        <p class="sp-muted sp-small" style="text-align:center; margin-bottom:1rem;">
+            <i class="fas fa-info-circle"></i> Des extraits du document sont envoyés au service d'IA (Groq) pour générer les questions.
+            Vos résultats sont enregistrés dans votre <a href="{{ url_for('qa.dashboard') }}">tableau de bord</a>.
+        </p>
+        
+        <div class="action-buttons">
+            <button id="generateQuizBtn" class="btn btn-primary btn-lg">
+                <i class="fas fa-play"></i> Générer le Quiz
+            </button>
+            <a href="{{ url_for('qa.chat', doc_id=doc_id) }}" class="btn btn-outline">
+                <i class="fas fa-arrow-left"></i> Retour au Chat
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Loading overlay -->
+<div id="loadingOverlay" style="display: none;">
+    <div class="loading-content">
+        <div class="spinner"></div>
+        <h3>Génération du quiz en cours...</h3>
+        <p>Création de questions personnalisées</p>
+    </div>
+</div>
+
+<style>
+    .quiz-setup-container {
+        max-width: 600px;
+        margin: 2rem auto;
+        padding: 2rem;
+    }
+    
+    .setup-header {
+        text-align: center;
+        margin-bottom: 2rem;
+    }
+    
+    .form-section {
+        background: #f8f9ff;
+        padding: 2rem;
+        border-radius: 12px;
+        margin-bottom: 2rem;
+    }
+    
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .slider {
+        width: 100%;
+        height: 10px;
+        border-radius: 5px;
+        background: #e0e7ff;
+        outline: none;
+        -webkit-appearance: none;
+    }
+    
+    .slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 25px;
+        height: 25px;
+        border-radius: 50%;
+        background: #667eea;
+        cursor: pointer;
+    }
+    
+    .slider-value {
+        text-align: center;
+        margin-top: 10px;
+        font-weight: bold;
+        color: #667eea;
+    }
+    
+    .action-buttons {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+    }
+    
+    #loadingOverlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.8);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 1000;
+    }
+    
+    .loading-content {
+        background: white;
+        padding: 3rem;
+        border-radius: 15px;
+        text-align: center;
+    }
+    
+    .loading-content .spinner {
+        width: 50px;
+        height: 50px;
+        border: 5px solid #f3f3f3;
+        border-top: 5px solid #667eea;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 1.5rem;
+    }
+    
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+</style>
+
+<script>
+    const docId = {{ doc_id }};
+    
+    // Gestion du slider
+    const numQuestionsSlider = document.getElementById('numQuestions');
+    const numQuestionsValue = document.getElementById('numQuestionsValue');
+    
+    numQuestionsSlider.addEventListener('input', function() {
+        numQuestionsValue.textContent = this.value;
+    });
+    
+    // Générer le quiz
+    document.getElementById('generateQuizBtn').addEventListener('click', async function() {
+        const numQuestions = numQuestionsSlider.value;
+        const difficulty = document.getElementById('difficulty').value;
+        const topic = document.getElementById('topic').value;
+        const questionType = document.getElementById('questionType').value;
+        
+        // Afficher le loading
+        document.getElementById('loadingOverlay').style.display = 'flex';
+        
+        try {
+            const response = await fetch(`/qa/quiz/generate/${docId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    num_questions: numQuestions,
+                    difficulty: difficulty,
+                    topic: topic || null,
+                    question_type: questionType
+                })
+            });
+            
+            const data = await response.json().catch(() => ({}));
+
+            if (response.ok && data.success) {
+                // Rediriger vers le quiz enregistré en base
+                window.location.href = data.redirect;
+            } else {
+                throw new Error(data.error || 'Erreur inconnue');
+            }
+            
+        } catch (error) {
+            alert('Erreur: ' + error.message);
+            document.getElementById('loadingOverlay').style.display = 'none';
+        }
+    });
+</script>
+{% endblock %}

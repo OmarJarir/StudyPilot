@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Mes Documents — StudyPilot{% endblock %}
+
+{% block content %}
+<div class="documents-page">
+    <div style="display: flex; flex-direction: column; align-items: center; margin-bottom: 2rem;">
+        <h1 style="margin-bottom:1rem;">Mes Documents</h1>
+        <span style="font-size:2rem; color:var(--primary); font-weight:700; text-align:center;">
+            Bonjour {{ session['etudiant_nom'] }} {{ session['etudiant_prenom'] if session['etudiant_prenom'] else '' }}
+        </span>
+        <div style="margin-top:1.5rem; display:flex; gap:.5rem; flex-wrap:wrap; justify-content:center;">
+            <a href="{{ url_for('qa.upload') }}" class="btn-outline">
+                <i class="fas fa-upload"></i> Télécharger un PDF
+            </a>
+
+            <a href="{{ url_for('qa.dashboard') }}" class="btn-outline">
+                <i class="fas fa-chart-line"></i> Tableau de bord
+            </a>
+
+            <a href="{{ url_for('qa.compte') }}" class="btn-outline">
+                <i class="fas fa-user"></i> Mon compte
+            </a>
+
+            <a href="{{ url_for('qa.logout') }}" class="btn-outline">
+                <i class="fas fa-sign-out-alt"></i> Déconnexion
+            </a>
+
+        </div>
+    </div>
+    {% if documents %}
+    <div class="documents-grid">
+        {% for doc in documents %}
+        {% set dtype = doc.doc_type or 'cours' %}
+        <div class="document-card" style="flex-wrap:wrap;">
+            <a href="{{ url_for('qa.chat', doc_id=doc.id) }}" style="display:flex; align-items:center; gap:1.2rem; flex:1; min-width:0; color:inherit; text-decoration:none;">
+                <div class="doc-icon">
+                    <img src="{{ url_for('static', filename='images/PDFDocument.png') }}" alt="PDF" style="width:48px;height:48px;">
+                </div>
+                <div class="doc-info">
+                    <h3 class="doc-name" title="{{ doc.filename }}">{{ doc.filename }}</h3>
+                    <p class="doc-date">
+                        <span class="sp-badge sp-type-{{ dtype }}">{{ doc.type_label }}</span>
+                        {{ doc.uploaded_at.strftime('%d/%m/%Y %H:%M') if doc.uploaded_at }}
+                    </p>
+                </div>
+                <div class="doc-arrow">→</div>
+            </a>
+            <div style="flex-basis:100%; display:flex; gap:.4rem; flex-wrap:wrap; padding-top:.6rem; border-top:1px solid #f1f5f9;">
+                <a class="sp-btn sp-btn-ghost sp-btn-sm" href="{{ url_for('qa.assistant_page', doc_id=doc.id) }}">
+                    {% if dtype == 'td' %}<i class="fas fa-pencil-alt"></i> Assistant TD
+                    {% elif dtype == 'tp' %}<i class="fas fa-flask"></i> Assistant TP
+                    {% else %}<i class="fas fa-book-open"></i> Fiche de cours{% endif %}
+                </a>
+                <a class="sp-btn sp-btn-ghost sp-btn-sm" href="{{ url_for('qa.quiz_page', doc_id=doc.id) }}">
+                    <i class="fas fa-question-circle"></i> Quiz
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon"></div>
+        <p>Aucun document téléchargé</p>
+        <a href="{{ url_for('qa.upload') }}" class="btn-outline" style="padding: 0.7rem 2rem; border-radius: 30px; border:2px solid var(--primary); color:var(--primary); font-weight:600;">
+            <i class="fas fa-upload"></i> Télécharger un PDF
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
